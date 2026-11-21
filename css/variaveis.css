@@ -1,0 +1,44 @@
+/* ==========================================================
+   VARIÁVEIS — a identidade visual do sistema mora aqui.
+   Mudou a cor da marca? Troque aqui e o sistema inteiro muda.
+   ========================================================== */
+:root {
+  /* Cores da marca */
+  --cor-primaria: #A9573F;        /* rose gold escuro: botões e destaques */
+  --cor-primaria-hover: #8A4330;
+  --cor-primaria-suave: #FBEDE7;  /* fundo de destaques leves */
+  --cor-blush: #EED3CB;           /* rosa da logo */
+
+  /* Neutros */
+  --cor-fundo: #FBF5F2;
+  --cor-superficie: #FFFFFF;
+  --cor-texto: #3B1F2B;           /* ameixa escuro: texto principal */
+  --cor-texto-suave: #7A5A63;     /* textos de apoio */
+  --cor-borda: #EAD7CF;
+  --cor-borda-suave: #F2E6E0;
+  --cor-escura: #3B1F2B;
+
+  /* Cores de apoio (categorias) */
+  --rosa-fundo: #FBE3DA;   --rosa-texto: #A9573F;
+  --lilas-fundo: #EDE3F6;  --lilas-texto: #6A4A9C;
+  --pessego-fundo: #FFEBD6; --pessego-texto: #A35A12;
+  --menta-fundo: #E2F2EA;  --menta-texto: #24603F;
+
+  /* Status (sempre usados com texto/ícone junto, nunca só a cor) */
+  --status-confirmado-fundo: #E2F2EA; --status-confirmado-texto: #24603F;
+  --status-pendente-fundo: #FFF1D6;   --status-pendente-texto: #6E4A10;
+  --status-cancelado-fundo: #F8E1DE;  --status-cancelado-texto: #8A2F28;
+  --status-concluido-fundo: #EEEBEC;  --status-concluido-texto: #4F4649;
+
+  /* Tipografia */
+  --fonte: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Espaçamentos e formas */
+  --raio-p: 10px;
+  --raio-m: 16px;
+  --raio-g: 22px;
+  --sombra-leve: 0 4px 14px rgba(59, 31, 43, 0.06);
+  --sombra-media: 0 10px 30px rgba(59, 31, 43, 0.10);
+  --sombra-destaque: 0 8px 20px rgba(169, 87, 63, 0.16);
+  --altura-toque: 44px;   /* tamanho mínimo confortável para o dedo */
+}

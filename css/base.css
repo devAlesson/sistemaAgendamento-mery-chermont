@@ -1,0 +1,61 @@
+/* ==========================================================
+   BASE — regras gerais que valem para todas as páginas.
+   ========================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--fonte);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--cor-texto);
+  background: var(--cor-fundo);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.4px; line-height: 1.2; }
+h2 { font-size: 17px; font-weight: 800; line-height: 1.3; }
+h3 { font-size: 15px; font-weight: 700; }
+
+a { color: var(--cor-primaria); font-weight: 700; text-decoration: none; }
+a:hover { color: var(--cor-primaria-hover); }
+
+img { max-width: 100%; display: block; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+/* Foco visível para quem navega pelo teclado (acessibilidade) */
+:focus-visible {
+  outline: 3px solid var(--cor-primaria);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.oculto-visualmente {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+[hidden] { display: none !important; }
+
+.texto-suave { color: var(--cor-texto-suave); }
+.texto-pequeno { font-size: 13px; }
+
+/* Faixa "Versão de demonstração" */
+.faixa-demo {
+  background: var(--cor-escura);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  padding: 6px 12px;
+}
+.faixa-demo button {
+  background: none; border: none; color: #F4C9B8;
+  font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0 4px;
+}

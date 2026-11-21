@@ -1,0 +1,168 @@
+// ==========================================================
+// DADOS INICIAIS DA DEMONSTRAÇÃO
+//
+// Tudo aqui é FICTÍCIO, exceto onde está marcado [REAL].
+// Itens marcados [AJUSTAR COM A MERY] precisam da informação dela.
+//
+// Os agendamentos são criados com datas relativas a "hoje",
+// para a demonstração sempre parecer viva, em qualquer dia.
+// ==========================================================
+import { isoDia, juntarDiaHora } from '../utils/formato.js';
+import { calcularSinal, totalServicos, duracaoServicos } from '../regras/pagamento.js';
+
+export const VERSAO_DADOS = 3;
+
+export function gerarDadosIniciais(agora = new Date()) {
+  const config = {
+    nomeNegocio: 'Mery Chermont', // [REAL]
+    subtitulo: 'Studio Store',
+    profissao: 'Manicure · Nail designer', // [REAL]
+    instagram: 'mery_chermont', // [REAL]
+    endereco: {
+      rua: '[Rua e número]',              // [AJUSTAR COM A MERY]
+      bairro: 'Miritizal',                // [REAL]
+      cidade: 'Muaná, PA',                // [REAL]
+      referencia: 'Loja com porta de vidro e bandeira preta na frente.', // [REAL]
+      mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Miritizal+Muan%C3%A1+PA' // [AJUSTAR] trocar pelo link exato
+    },
+    // 0 = domingo ... 6 = sábado. null = fechado. [AJUSTAR COM A MERY]
+    horarios: {
+      0: null,
+      1: { abre: '08:00', fecha: '19:00' },
+      2: { abre: '08:00', fecha: '19:00' },
+      3: { abre: '08:00', fecha: '19:00' },
+      4: { abre: '08:00', fecha: '19:00' },
+      5: { abre: '08:00', fecha: '19:00' },
+      6: { abre: '08:00', fecha: '15:00' }
+    },
+    folgas: [],                       // dias específicos fechados: ['2026-12-25']
+    sinalPercentual: 30,              // [REAL]
+    toleranciaMinutos: 10,            // [REAL]
+    prazoPagamentoMinutos: 30,        // tempo para pagar o Pix antes de liberar o horário
+    cancelamentoHoras: 24,            // [AJUSTAR COM A MERY]
+    antecedenciaMinimaHoras: 2,       // [AJUSTAR COM A MERY]
+    diasAFrente: 30                   // até quantos dias à frente a cliente pode marcar
+  };
+
+  // [REAL] os três primeiros serviços e preços vieram da página que ela usa hoje.
+  const servicos = [
+    { id: 'srv1', nome: 'Alongamento ou manutenção Mold F1 com esmaltação em gel', categoria: 'Gel', tom: 'rosa', icone: 'estrela',
+      duracaoMinutos: 140, preco: 149.99, ativo: true,
+      descricao: 'Alongamento feito com molde F1 e gel, com esmaltação em gel inclusa. Também serve para manutenção de quem já tem o alongamento.',
+      inclui: ['Preparo e cutilagem', 'Alongamento no formato escolhido', 'Esmaltação em gel'] },
+    { id: 'srv2', nome: 'Unhas de fibra', categoria: 'Fibra', tom: 'lilas', icone: 'estrela',
+      duracaoMinutos: 120, preco: 184.99, ativo: true,
+      descricao: 'Alongamento com fibra de vidro: resultado natural, fino e resistente.',
+      inclui: ['Preparo e cutilagem', 'Aplicação da fibra', 'Lixamento e acabamento'] },
+    { id: 'srv3', nome: 'Manutenção de fibra com esmaltação em gel', categoria: 'Fibra', tom: 'pessego', icone: 'estrela',
+      duracaoMinutos: 120, preco: 139.99, ativo: true, // [AJUSTAR COM A MERY] preço e tempo
+      descricao: 'Manutenção do alongamento em fibra, com nova esmaltação em gel.',
+      inclui: ['Correção do crescimento', 'Reforço da estrutura', 'Esmaltação em gel'] },
+    { id: 'srv4', nome: 'Manicure', categoria: 'Mãos', tom: 'menta', icone: 'maos',
+      duracaoMinutos: 45, preco: 30, ativo: true,
+      descricao: 'Cutilagem, lixamento e esmaltação tradicional.',
+      inclui: ['Cutilagem', 'Lixamento', 'Esmaltação'] },
+    { id: 'srv5', nome: 'Pedicure', categoria: 'Pés', tom: 'rosa', icone: 'gota',
+      duracaoMinutos: 60, preco: 35, ativo: true,
+      descricao: 'Cuidado completo dos pés com esmaltação tradicional.',
+      inclui: ['Cutilagem', 'Lixamento', 'Esmaltação'] }
+  ];
+
+  const nomes = [
+    ['Juliana Reis', '91999990001'], ['Carla Souza', '91999990002'], ['Bianca Lima', '91999990003'],
+    ['Fernanda Melo', '91999990004'], ['Ana Paula Costa', '91999990005'], ['Patrícia Nunes', '91999990006'],
+    ['Larissa Pinheiro', '91999990007'], ['Renata Alves', '91999990008']
+  ];
+  const ano = agora.getFullYear();
+  const aniversario = (diasAPartirDeHoje, idade) => {
+    const d = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + diasAPartirDeHoje);
+    return isoDia(new Date(ano - idade, d.getMonth(), d.getDate()));
+  };
+  const nascimentos = [aniversario(40, 29), aniversario(2, 34), aniversario(120, 26), aniversario(0, 31),
+    aniversario(200, 41), aniversario(5, 23), aniversario(300, 37), aniversario(90, 30)];
+
+  const clientes = nomes.map(([nome, telefone], i) => ({
+    id: 'cli' + (i + 1), nome, telefone, nascimento: nascimentos[i],
+    consentimentoMensagens: true, criadoEm: new Date(ano - 1, i, 10).toISOString(),
+    observacoes: ['Prefere formato amendoado, tons nude.', '', 'Gosta de francesinha.', '', '', 'Alergia a cola? Perguntar antes.', '', ''][i],
+    restrita: false, restricaoMotivo: '', restricaoEm: null
+  }));
+  // Uma cliente com restrição, para demonstrar o recurso
+  clientes[7].restrita = true;
+  clientes[7].restricaoMotivo = 'Faltou 3 vezes sem avisar (ago, set e out).';
+  clientes[7].restricaoEm = new Date(agora.getTime() - 20 * 86400000).toISOString();
+
+  // ---------- Agendamentos ----------
+  const agendamentos = [];
+  let seq = 1;
+  const criar = (diasOffset, horaTexto, clienteIdx, servicoIds, statusForcado) => {
+    const dia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + diasOffset);
+    const inicio = juntarDiaHora(isoDia(dia), horaTexto);
+    const servs = servicos.filter(s => servicoIds.includes(s.id));
+    const total = totalServicos(servs);
+    const sinal = calcularSinal(total, config.sinalPercentual);
+    const fim = new Date(inicio.getTime() + duracaoServicos(servs) * 60000);
+    let status = statusForcado || (fim < agora ? 'concluido' : 'confirmado');
+    const pagamentos = [];
+    const criadoEm = new Date(inicio.getTime() - 3 * 86400000).toISOString();
+    if (status !== 'pendente') pagamentos.push({ tipo: 'sinal', valor: sinal, metodo: 'pix', em: criadoEm });
+    if (status === 'concluido') pagamentos.push({ tipo: 'restante', valor: Math.round((total - sinal) * 100) / 100, metodo: ['pix', 'dinheiro', 'cartao'][seq % 3], em: fim.toISOString() });
+    agendamentos.push({
+      id: 'ag' + (seq++), clienteId: clientes[clienteIdx].id, servicoIds,
+      inicio: inicio.toISOString(), fim: fim.toISOString(),
+      total, sinal, status, pagamentos, criadoEm,
+      pixExpiraEm: status === 'pendente' ? new Date(agora.getTime() + 20 * 60000).toISOString() : null,
+      origem: 'online'
+    });
+  };
+  // Passado (para o financeiro ter números)
+  criar(-9, '09:00', 0, ['srv1']); criar(-8, '14:00', 1, ['srv4', 'srv5']); criar(-7, '10:00', 2, ['srv2']);
+  criar(-6, '08:00', 3, ['srv4']); criar(-5, '15:00', 4, ['srv3']); criar(-4, '09:30', 5, ['srv1']);
+  criar(-3, '13:00', 6, ['srv5']); criar(-2, '10:00', 0, ['srv4']); criar(-1, '08:00', 1, ['srv2']);
+  criar(-1, '14:00', 7, ['srv4'], 'faltou');
+  // Hoje
+  criar(0, '08:00', 4, ['srv4']); criar(0, '09:00', 2, ['srv1']); criar(0, '13:30', 0, ['srv4', 'srv5']);
+  criar(0, '16:00', 3, ['srv5'], 'pendente');
+  // Próximos dias
+  criar(1, '09:00', 5, ['srv2']); criar(1, '14:00', 1, ['srv4']); criar(2, '10:00', 6, ['srv3']);
+  criar(3, '08:00', 2, ['srv4', 'srv5']); criar(4, '15:00', 0, ['srv1']);
+
+  const bloqueioDia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 2);
+  const bloqueios = [{
+    id: 'blq1', motivo: 'Compromisso pessoal',
+    inicio: juntarDiaHora(isoDia(bloqueioDia), '13:00').toISOString(),
+    fim: juntarDiaHora(isoDia(bloqueioDia), '15:00').toISOString()
+  }];
+
+  const portfolio = [
+    ['Francesinha rosé', 'Gel', 'srv1', 'rosa'], ['Fibra natural', 'Fibra', 'srv2', 'lilas'],
+    ['Amendoada nude', 'Gel', 'srv1', 'pessego'], ['Nail art floral', 'Nail art', 'srv1', 'menta'],
+    ['Baby boomer', 'Fibra', 'srv2', 'rosa'], ['Glitter champagne', 'Nail art', 'srv1', 'lilas'],
+    ['Pés delicados', 'Pés', 'srv5', 'pessego'], ['Quadrada vermelha', 'Gel', 'srv1', 'menta'],
+    ['Manutenção fibra', 'Fibra', 'srv3', 'rosa']
+  ].map(([titulo, categoria, servicoId, tom], i) => ({
+    id: 'pf' + (i + 1), titulo, categoria, servicoId, tom, imagem: null,
+    criadoEm: new Date(agora.getTime() - i * 86400000 * 4).toISOString()
+  }));
+
+  const produtos = [
+    { id: 'pr1', nome: 'Óleo de cutícula 15 ml', preco: 25, estoque: 2, ativo: true, descricao: 'Hidrata e fortalece as cutículas.' },
+    { id: 'pr2', nome: 'Esmalte nude rosé', preco: 18, estoque: 4, ativo: true, descricao: 'A cor mais pedida do studio.' },
+    { id: 'pr3', nome: 'Kit lixas premium', preco: 15, estoque: 10, ativo: true, descricao: '3 lixas de gramaturas diferentes.' },
+    { id: 'pr4', nome: 'Creme para mãos', preco: 32, estoque: 7, ativo: true, descricao: 'Toque seco, perfume suave.' },
+    { id: 'pr5', nome: 'Base fortalecedora', preco: 22, estoque: 0, ativo: true, descricao: 'Para unhas fracas e quebradiças.' }
+  ];
+
+  const modelos = {
+    confirmacao: 'Oi, {nome}! Seu horário está confirmado: {servico}, {data} às {hora}. No dia, falta pagar {restante}. Endereço: {endereco} — {mapa}. Até lá!',
+    lembrete: 'Oi, {nome}! Passando para lembrar do seu horário amanhã, {data} às {hora}. Temos tolerância de 10 minutos. Como chegar: {mapa}',
+    aniversario: 'Feliz aniversário, {nome}! Para comemorar, você ganha 15% de desconto em qualquer serviço este mês. É só agendar pelo link.',
+    retorno: 'Oi, {nome}! Já faz um tempinho desde a sua última visita. Que tal deixar as unhas lindas de novo? Agende pelo link.'
+  };
+
+  return {
+    versao: VERSAO_DADOS,
+    config, servicos, clientes, agendamentos, bloqueios, portfolio, produtos,
+    modelos, mensagensEnviadas: [], codigosVerificacao: {}, tentativasEnvio: {}
+  };
+}

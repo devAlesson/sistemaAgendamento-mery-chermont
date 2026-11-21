@@ -1,0 +1,159 @@
+/* ==========================================================
+   PAINEL DA DONA
+   Celular: barra no topo + menu que desliza.
+   Computador: menu fixo na lateral.
+   ========================================================== */
+.painel { display: flex; min-height: 100vh; }
+
+.menu-lateral {
+  width: 248px; flex-shrink: 0;
+  background: var(--cor-superficie); border-right: 1px solid var(--cor-borda-suave);
+  padding: 20px 14px; display: flex; flex-direction: column; gap: 2px;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+}
+.menu-marca { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; }
+.menu-marca img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; transform: scale(1.1); }
+.menu-marca strong { display: block; font-size: 15px; }
+.menu-marca small { font-size: 10px; letter-spacing: 1.6px; color: var(--cor-texto-suave); }
+.menu-item {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 44px; padding: 0 12px; border-radius: 12px;
+  color: #6B4A55; font-weight: 600; font-size: 14px;
+}
+.menu-item svg { width: 20px; height: 20px; }
+.menu-item:hover { background: var(--cor-primaria-suave); color: var(--cor-texto); }
+.menu-item[aria-current="page"] { background: var(--cor-primaria-suave); color: var(--cor-primaria); font-weight: 800; }
+.menu-separador { height: 1px; background: var(--cor-borda-suave); margin: 10px 8px; }
+.menu-item.sair { background: none; border: none; cursor: pointer; width: 100%; text-align: left; }
+
+.painel-conteudo { flex: 1; min-width: 0; padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 20px; }
+.painel-cabecalho { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.painel-cabecalho p { color: var(--cor-texto-suave); font-size: 14px; }
+.painel-cabecalho h1 { font-size: 28px; }
+.painel-cabecalho .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.topo-celular { display: none; }
+
+/* ---------- Celular ---------- */
+@media (max-width: 700px) {
+  .painel { flex-direction: column; }
+  .topo-celular {
+    display: flex; align-items: center; gap: 10px;
+    position: sticky; top: 0; z-index: 60;
+    background: var(--cor-superficie); border-bottom: 1px solid var(--cor-borda-suave);
+    padding: 10px 14px;
+  }
+  .topo-celular strong { flex: 1; font-size: 16px; }
+  .menu-lateral {
+    position: fixed; z-index: 80; left: 0; top: 0; bottom: 0; height: 100%;
+    transform: translateX(-100%); transition: transform .2s ease-out;
+    box-shadow: var(--sombra-media);
+  }
+  .menu-lateral.aberto { transform: none; }
+  .menu-sombra { position: fixed; inset: 0; background: rgba(43, 22, 30, 0.35); z-index: 70; }
+  .painel-conteudo { padding: 18px 14px 40px; gap: 16px; }
+  .painel-cabecalho h1 { font-size: 24px; }
+}
+
+/* ---------- Números (resumos) ---------- */
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.numero { background: var(--cor-superficie); border-radius: 18px; padding: 16px 18px; box-shadow: var(--sombra-leve); display: flex; flex-direction: column; gap: 4px; }
+.numero small { font-size: 12px; color: var(--cor-texto-suave); font-weight: 600; }
+.numero strong { font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+.numero span { font-size: 12px; color: #6B4A55; }
+
+/* ---------- Agenda ---------- */
+.navegacao-dia { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.navegacao-dia .entrada { width: auto; min-height: 44px; }
+.lista-agenda { display: flex; flex-direction: column; gap: 10px; }
+.item-agenda {
+  display: flex; gap: 14px; align-items: stretch;
+  background: var(--cor-superficie); border-radius: 18px; padding: 14px 16px;
+  box-shadow: var(--sombra-leve); color: var(--cor-texto); font-weight: 400;
+}
+.item-agenda:hover { box-shadow: var(--sombra-destaque); color: var(--cor-texto); }
+.item-hora { width: 58px; flex-shrink: 0; display: flex; flex-direction: column; }
+.item-hora strong { font-size: 16px; }
+.item-hora small { font-size: 12px; color: var(--cor-texto-suave); }
+.item-barra { width: 3px; border-radius: 3px; background: var(--cor-borda); flex-shrink: 0; }
+.item-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.item-corpo .topo { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.item-bloqueio { background: repeating-linear-gradient(-45deg, #F6EEEA, #F6EEEA 8px, #FBF5F2 8px, #FBF5F2 16px); box-shadow: none; border: 1.5px dashed var(--cor-borda); }
+
+/* ---------- Tabelas simples ---------- */
+.tabela-caixa { overflow-x: auto; background: var(--cor-superficie); border-radius: 18px; box-shadow: var(--sombra-leve); }
+.tabela { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+.tabela th { text-align: left; font-size: 12px; color: var(--cor-texto-suave); font-weight: 700; padding: 12px 14px; border-bottom: 1px solid var(--cor-borda-suave); }
+.tabela td { padding: 12px 14px; border-bottom: 1px solid var(--cor-borda-suave); vertical-align: middle; }
+.tabela tr:last-child td { border-bottom: none; }
+
+/* ---------- Grades de cards ---------- */
+.grade-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.grade-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.grade-fotos .foto { border-radius: 16px; }
+.botao-remover-foto { position: absolute; top: 8px; right: 8px; background: #FFFFFF; border: none; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--status-cancelado-texto); }
+
+.duas-colunas { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+
+.falta-pagar { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.falta-pagar strong { font-size: 32px; font-weight: 800; color: var(--cor-primaria); }
+
+.previa-mensagem {
+  background: #E7F6EC; border-radius: 14px 14px 14px 4px; padding: 12px 14px;
+  font-size: 14px; line-height: 1.5; white-space: pre-wrap; color: #1F3B2A;
+}
+.chip-variavel { cursor: pointer; border: none; }
+.chip-variavel:hover { background: var(--cor-primaria-suave); }
+
+/* ---------- Login ---------- */
+.tela-login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.caixa-login { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 16px; }
+.caixa-login .logo { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; margin: 0 auto; }
+.caixa-login .logo img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.12); }
+
+.barra-progresso { height: 8px; background: var(--cor-borda-suave); border-radius: 8px; overflow: hidden; }
+.barra-progresso span { display: block; height: 100%; background: var(--cor-primaria); border-radius: 8px; }
+
+/* ---------- Link de agendamento ---------- */
+.atalho-link {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  background: var(--cor-superficie); border: 1.5px solid var(--cor-borda);
+  border-radius: 18px; padding: 12px 14px;
+}
+.atalho-link-texto { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; }
+.atalho-link-texto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atalho-link-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.cartao-link { display: flex; flex-direction: column; gap: 14px; }
+.cartao-link-topo { display: flex; gap: 12px; align-items: center; }
+.caixa-url {
+  background: var(--cor-primaria-suave); border: 1.5px dashed #D8B6A9; border-radius: 14px;
+  padding: 14px 16px; font-weight: 700; font-size: 15px; color: #6B3A2C;
+  word-break: break-all; user-select: all;
+}
+.botoes-link { display: flex; gap: 10px; flex-wrap: wrap; }
+.botoes-link .btn { flex: 1 1 200px; }
+.dica-link { display: flex; gap: 12px; align-items: flex-start; }
+
+/* ==========================================================
+   RESPONSIVO
+   - até 700px: celular (menu que desliza)
+   - 701 a 1100px: tablet (menu lateral mais estreito)
+   - acima: computador
+   ========================================================== */
+@media (max-width: 1100px) {
+  .duas-colunas { grid-template-columns: 1fr; }
+}
+
+/* Tablet: o menu volta a ficar fixo na lateral, só que mais estreito */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .painel { flex-direction: row; }
+  .topo-celular { display: none; }
+  .menu-lateral {
+    position: sticky; transform: none; box-shadow: none;
+    width: 210px; padding: 16px 10px; height: 100vh;
+  }
+  .menu-item { font-size: 13px; gap: 10px; padding: 0 10px; }
+  .painel-conteudo { padding: 22px 22px 40px; }
+  .painel-cabecalho h1 { font-size: 24px; }
+}
