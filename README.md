@@ -44,6 +44,15 @@ Outros testes:
 Tudo foi testado em celular (390 px), tablet em pé (768 px), tablet deitado (1024 px) e computador (1280 px).
 No painel: celular usa menu que desliza; tablet e computador têm menu fixo na lateral.
 
+## Ícone na tela inicial do celular
+
+O site já vem pronto para ser "instalado" como app:
+- **Página da cliente:** ícone com a logo e o nome **Mery Chermont** (`manifest.webmanifest`).
+- **Painel:** ícone com a etiqueta **PAINEL** e o nome **Painel Mery** (`painel/manifest.webmanifest`).
+
+iPhone: Safari > Compartilhar > **Adicionar à Tela de Início**. Android: Chrome > menu ⋮ > **Adicionar à tela inicial** / **Instalar app**.
+Se já tinha salvo antes, apague o atalho antigo e salve de novo (o celular guarda o ícone antigo).
+
 ## Estrutura
 
 ```
