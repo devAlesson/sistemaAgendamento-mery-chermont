@@ -64,6 +64,7 @@ export async function montarPainel({ pagina, titulo, subtitulo = '' }) {
 
   const itens = MENU.filter(m => ehDona || m.todas);
   const menu = h('nav', { class: 'menu-lateral', 'aria-label': 'Menu do painel', id: 'menu-lateral' },
+    h('button', { type: 'button', class: 'btn btn-secundario btn-icone menu-fechar', 'aria-label': 'Fechar menu', onclick: () => alternarMenu(false) }, icone('x')),
     fotoMenu,
     itens.map(m => h('a', { class: 'menu-item', href: m.href, 'aria-current': m.id === pagina ? 'page' : null }, icone(m.icone), m.texto)),
     h('div', { class: 'menu-separador' }),
@@ -83,6 +84,8 @@ export async function montarPainel({ pagina, titulo, subtitulo = '' }) {
       document.body.append(sombra);
     } else if (sombra) { sombra.remove(); sombra = null; }
   };
+  // No celular e no tablet o menu fica escondido: abre no ☰ e fecha no X, no Esc ou tocando fora
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('aberto')) alternarMenu(false); });
   const botaoMenu = h('button', {
     type: 'button', class: 'btn btn-secundario btn-icone', 'aria-label': 'Abrir menu',
     'aria-controls': 'menu-lateral', 'aria-expanded': 'false', onclick: () => alternarMenu(!menu.classList.contains('aberto'))

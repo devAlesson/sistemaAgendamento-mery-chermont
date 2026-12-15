@@ -55,7 +55,7 @@ function desenhar() {
 // ---------- Capa e perfil ----------
 function desenharCapa() {
   return h('div', { class: 'capa' },
-    h('img', { src: 'assets/img/logo.jpg', alt: 'Logo Mery Chermont Studio Store' }),
+    h('img', { src: 'assets/img/logo.jpg', alt: 'Logo Mery Chermont Nails' }),
     h('button', { class: 'btn btn-icone', type: 'button', 'aria-label': 'Compartilhar página', onclick: compartilhar }, icone('compartilhar'))
   );
 }
@@ -74,7 +74,7 @@ function desenharPerfil(config) {
   return h('section', { class: 'perfil' },
     h('div', { class: 'perfil-topo' },
       // Foto da dona (se ela cadastrou) ou a logo
-      h('div', { class: 'avatar' }, h('img', { src: estado.dados.fotoDona || 'assets/img/logo.jpg', alt: estado.dados.fotoDona ? `Foto de ${config.nomeNegocio}` : '' })),
+      h('div', { class: 'avatar' }, h('img', { src: estado.dados.fotoDona || 'assets/img/logo-quadrado.jpg', alt: estado.dados.fotoDona ? `Foto de ${config.nomeNegocio}` : '' })),
       h('span', { class: 'chip status-confirmado', style: { marginBottom: '6px' } }, 'Agenda aberta')
     ),
     h('h1', {}, config.nomeNegocio),

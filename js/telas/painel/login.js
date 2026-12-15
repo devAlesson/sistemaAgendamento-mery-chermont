@@ -29,7 +29,7 @@ document.body.append(
         } finally { botao.disabled = false; }
       }
     },
-      h('div', { class: 'logo' }, h('img', { src: '../assets/img/logo.jpg', alt: 'Mery Chermont' })),
+      h('div', { class: 'logo' }, h('img', { src: '../assets/img/logo-quadrado.jpg', alt: 'Mery Chermont' })),
       h('div', { style: { textAlign: 'center' } }, h('h1', {}, 'Painel do studio'), h('p', { class: 'texto-suave' }, 'Entre com o seu usuário.')),
       campoUsuario,
       campoSenha,

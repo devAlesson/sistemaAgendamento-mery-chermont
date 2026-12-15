@@ -15,7 +15,7 @@ export const VERSAO_DADOS = 4;
 export function gerarDadosIniciais(agora = new Date()) {
   const config = {
     nomeNegocio: 'Mery Chermont', // [REAL]
-    subtitulo: 'Studio Store',
+    subtitulo: 'Nails',
     profissao: 'Manicure · Nail designer', // [REAL]
     instagram: 'mery_chermont', // [REAL]
     endereco: {
