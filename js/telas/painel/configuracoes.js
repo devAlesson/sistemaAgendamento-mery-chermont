@@ -1,13 +1,13 @@
 // ==========================================================
-// TELA: CONFIGURAÇÕES — endereço, horários e regras do negócio.
+// TELA: CONFIGURAÇÕES — endereço, folgas e regras do negócio.
+// (Os horários de atendimento ficam em Profissionais: cada uma tem os seus.)
 // ==========================================================
 import * as api from '../../api/index.js';
 import { h, preencher, icone, toast, campo } from '../../utils/dom.js';
 import { dataCompleta, diaParaData } from '../../utils/formato.js';
 import { montarPainel, tratarErro } from './layout.js';
 
-const { conteudo, acoes } = montarPainel({ pagina: 'configuracoes', titulo: 'Configurações' });
-const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const { conteudo, acoes } = await montarPainel({ pagina: 'configuracoes', titulo: 'Configurações' });
 let config;
 
 carregar();
@@ -35,16 +35,6 @@ function desenhar() {
     diasFrente: campo({ id: 'cf-dias', rotulo: 'Agenda aberta por (dias)', tipo: 'number', valor: config.diasAFrente, atributos: { min: 7, max: 90 } })
   };
 
-  const linhasHorario = Object.keys(DIAS).map(i => {
-    const hh = config.horarios[i];
-    const aberto = h('input', { type: 'checkbox', id: 'cf-ab-' + i, checked: !!hh });
-    const abre = h('input', { type: 'time', class: 'entrada', value: hh?.abre || '08:00', 'aria-label': `${DIAS[i]} abre`, disabled: !hh });
-    const fecha = h('input', { type: 'time', class: 'entrada', value: hh?.fecha || '18:00', 'aria-label': `${DIAS[i]} fecha`, disabled: !hh });
-    aberto.addEventListener('change', () => { abre.disabled = fecha.disabled = !aberto.checked; });
-    return { i, aberto, abre, fecha, el: h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(96px, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: '8px', alignItems: 'center' } },
-      h('label', { class: 'linha-check', for: 'cf-ab-' + i, style: { alignItems: 'center' } }, aberto, h('strong', {}, DIAS[i])), abre, fecha) };
-  });
-
   const folgas = [...(config.folgas || [])];
   const listaFolgas = h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } });
   const desenharFolgas = () => preencher(listaFolgas, folgas.length ? folgas.sort().map(d => h('button', {
@@ -56,15 +46,13 @@ function desenhar() {
 
   const salvar = async () => {
     const valor = (c) => c.querySelector('input, textarea').value;
-    const horarios = {};
-    for (const l of linhasHorario) horarios[l.i] = l.aberto.checked ? { abre: l.abre.value, fecha: l.fecha.value } : null;
     const mapsUrl = valor(f.mapsUrl).trim();
     if (mapsUrl && !/^https:\/\//.test(mapsUrl)) { toast('O link do mapa precisa começar com https://', 'erro'); return; }
     try {
       config = await api.salvarConfig({
         endereco: { rua: valor(f.rua).trim(), bairro: valor(f.bairro).trim(), cidade: valor(f.cidade).trim(), referencia: valor(f.referencia).trim(), mapsUrl },
         instagram: valor(f.instagram).replace(/^@/, '').trim(),
-        horarios, folgas,
+        folgas,
         sinalPercentual: Number(valor(f.sinal)), toleranciaMinutos: Number(valor(f.tolerancia)),
         prazoPagamentoMinutos: Number(valor(f.prazo)), cancelamentoHoras: Number(valor(f.cancel)),
         antecedenciaMinimaHoras: Number(valor(f.antecedencia)), diasAFrente: Number(valor(f.diasFrente))
@@ -81,8 +69,9 @@ function desenhar() {
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
         bloco('Endereço e como chegar', f.rua, h('div', { class: 'grade-campos' }, f.bairro, f.cidade), f.referencia, f.mapsUrl,
           h('div', { class: 'aviso aviso-info' }, icone('foto'), h('span', {}, 'Fotos da fachada e da rua: na versão final, você envia por aqui.'))),
-        bloco('Horário de funcionamento', h('p', { class: 'texto-suave texto-pequeno' }, 'Marque os dias que abre e o horário.'), linhasHorario.map(l => l.el)),
-        bloco('Folgas e feriados', listaFolgas,
+        bloco('Horários e intervalo', h('p', { class: 'texto-suave texto-pequeno' }, 'Cada profissional tem os próprios dias, horários e intervalo (almoço).'),
+          h('a', { class: 'btn btn-secundario', href: 'profissionais.html' }, icone('pessoa'), 'Ajustar em Profissionais')),
+        bloco('Folgas e feriados (studio todo)', listaFolgas,
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, novaFolga,
             h('button', { type: 'button', class: 'btn btn-secundario', onclick: () => {
               if (novaFolga.value && !folgas.includes(novaFolga.value)) { folgas.push(novaFolga.value); desenharFolgas(); novaFolga.value = ''; }

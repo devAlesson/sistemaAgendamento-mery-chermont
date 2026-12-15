@@ -6,6 +6,7 @@
 export const VARIAVEIS_DISPONIVEIS = [
   { chave: 'nome', descricao: 'Primeiro nome da cliente' },
   { chave: 'servico', descricao: 'Serviço(s) agendado(s)' },
+  { chave: 'profissional', descricao: 'Quem vai atender' },
   { chave: 'data', descricao: 'Data do atendimento' },
   { chave: 'hora', descricao: 'Horário' },
   { chave: 'endereco', descricao: 'Endereço do studio' },

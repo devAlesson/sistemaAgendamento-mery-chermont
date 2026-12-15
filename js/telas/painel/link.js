@@ -7,7 +7,7 @@ import { urlAgendamento, copiarTexto, linkWhatsApp, compartilharNativo } from '.
 import { preencherModelo } from '../../regras/mensagens.js';
 import { montarPainel, tratarErro } from './layout.js';
 
-const { conteudo } = montarPainel({ pagina: 'link', titulo: 'Link de agendamento', subtitulo: 'Divulgue para as clientes' });
+const { conteudo } = await montarPainel({ pagina: 'link', titulo: 'Link de agendamento', subtitulo: 'Divulgue para as clientes' });
 const url = urlAgendamento();
 
 const MENSAGEM_PADRAO = 'Oi! Agora você pode agendar seu horário comigo direto pelo link:\n{link}\n\nÉ só escolher o serviço, o dia e o horário, e pagar o sinal pelo Pix. A confirmação chega no seu WhatsApp. Te espero! ✨';

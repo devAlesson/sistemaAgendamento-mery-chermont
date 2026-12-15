@@ -4,7 +4,7 @@
 // Regras e dados ficam na api/ e em regras/.
 // ==========================================================
 import * as api from '../api/index.js';
-import { h, preencher, icone, toast, abrirModal } from '../utils/dom.js';
+import { h, preencher, icone, toast, abrirModal, avatarPessoa } from '../utils/dom.js';
 import { moeda, duracao } from '../utils/formato.js';
 import { totalServicos, duracaoServicos, calcularSinal } from '../regras/pagamento.js';
 import { mostrarFaixaDemo } from '../utils/demo.js';
@@ -43,6 +43,7 @@ function desenhar() {
   preencher(app,
     desenharCapa(),
     desenharPerfil(config),
+    desenharAvisoReserva(config),
     h('div', { class: 'secao', style: { paddingBottom: '0' } }, desenharAbas()),
     h('div', { id: 'conteudo-aba' }),
     desenharBarra()
@@ -72,7 +73,8 @@ async function compartilhar() {
 function desenharPerfil(config) {
   return h('section', { class: 'perfil' },
     h('div', { class: 'perfil-topo' },
-      h('div', { class: 'avatar' }, h('img', { src: 'assets/img/logo.jpg', alt: '' })),
+      // Foto da dona (se ela cadastrou) ou a logo
+      h('div', { class: 'avatar' }, h('img', { src: estado.dados.fotoDona || 'assets/img/logo.jpg', alt: estado.dados.fotoDona ? `Foto de ${config.nomeNegocio}` : '' })),
       h('span', { class: 'chip status-confirmado', style: { marginBottom: '6px' } }, 'Agenda aberta')
     ),
     h('h1', {}, config.nomeNegocio),
@@ -89,6 +91,21 @@ function desenharPerfil(config) {
       h('a', { class: 'btn btn-secundario', href: `https://instagram.com/${encodeURIComponent(config.instagram)}`, target: '_blank', rel: 'noopener noreferrer' },
         icone('instagram'), '@' + config.instagram)
     )
+  );
+}
+
+// ---------- Aviso da reserva (em destaque, logo na entrada) ----------
+function desenharAvisoReserva(config) {
+  return h('section', { class: 'aviso-reserva', 'aria-label': 'Como funciona a reserva' },
+    h('div', { class: 'aviso-reserva-topo' },
+      h('span', { class: 'aviso-reserva-icone' }, icone('escudo')),
+      h('div', {},
+        h('strong', {}, 'Como funciona a reserva'),
+        h('p', {}, `Para garantir o seu horário, você paga ${config.sinalPercentual}% de sinal pelo Pix. A confirmação chega na hora, no seu WhatsApp.`))),
+    h('div', { class: 'aviso-reserva-itens' },
+      h('span', {}, icone('dinheiro'), `Sinal de ${config.sinalPercentual}%`),
+      h('span', {}, icone('relogio'), `Tolerância de ${config.toleranciaMinutos} min`),
+      h('span', {}, icone('calendario'), `Cancelar até ${config.cancelamentoHoras}h antes`))
   );
 }
 
@@ -130,15 +147,6 @@ function desenharConteudoAba() {
 function abaServicos() {
   const { config, servicos } = estado.dados;
   return h('div', { class: 'secao' },
-    h('div', { class: 'card card-borda', style: { display: 'flex', gap: '12px' } },
-      h('span', { class: 'icone-bloco', style: { background: 'var(--cor-primaria)', color: '#fff', width: '40px', height: '40px', borderRadius: '12px' } }, icone('escudo')),
-      h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
-        h('strong', {}, 'Como funciona a reserva'),
-        h('span', { class: 'texto-suave texto-pequeno' },
-          `Você paga ${config.sinalPercentual}% de sinal pelo Pix e seu horário é confirmado na hora, automaticamente.`),
-        h('span', { class: 'chip status-pendente', style: { alignSelf: 'flex-start' } }, `Tolerância de ${config.toleranciaMinutos} minutos`)
-      )
-    ),
     h('div', { class: 'secao-titulo' },
       h('h2', {}, 'Serviços'),
       h('span', { class: 'texto-suave texto-pequeno' }, 'Escolha um ou mais')
@@ -183,13 +191,16 @@ function cardServico(s) {
 
   card.append(
     h('div', { class: 'servico-linha' },
-      h('span', { class: `icone-bloco tom-${s.tom || 'rosa'}` }, icone(s.icone || 'estrela')),
+      s.foto
+        ? h('span', { class: 'miniatura-servico' }, h('img', { src: s.foto, alt: '' }))
+        : h('span', { class: `icone-bloco tom-${s.tom || 'rosa'}` }, icone(s.icone || 'estrela')),
       h('div', { class: 'servico-info' },
         h('span', { class: 'servico-nome' }, s.nome),
         h('div', { class: 'servico-chips' },
           h('span', { class: 'chip' }, duracao(s.duracaoMinutos)),
           h('span', { class: 'chip chip-preco' }, moeda(s.preco))
-        )
+        ),
+        quemFaz(s)
       ),
       marcador
     ),
@@ -197,6 +208,16 @@ function cardServico(s) {
     botaoDetalhes
   );
   return card;
+}
+
+/** Fotinhas de quem faz o serviço (só se o studio tiver mais de uma profissional) */
+function quemFaz(s) {
+  const todas = estado.dados.profissionais;
+  if (todas.length < 2) return null;
+  const fazem = todas.filter(p => p.servicoIds.includes(s.id));
+  return h('div', { class: 'quem-faz' },
+    h('span', { class: 'quem-faz-fotos' }, fazem.map(p => avatarPessoa(p, 22))),
+    h('span', {}, fazem.map(p => p.nome.split(' ')[0]).join(' ou ')));
 }
 
 // ---------- Barra fixa ----------
@@ -303,8 +324,10 @@ function abaLocal() {
   const { config } = estado.dados;
   const e = config.endereco;
   const enderecoTexto = `${e.rua}, ${e.bairro} — ${e.cidade}`;
-  const horarios = Object.entries(config.horarios).map(([dia, hh]) =>
-    h('div', { class: 'linha-info' }, h('span', {}, DIAS[dia]), h('span', {}, hh ? `${hh.abre} às ${hh.fecha}` : 'Fechado')));
+  // Horário do studio = horário da dona (cada profissional tem o seu na hora de agendar)
+  const horarios = Object.entries(config.horariosDona || {}).map(([dia, hh]) =>
+    h('div', { class: 'linha-info' }, h('span', {}, DIAS[dia]),
+      h('span', {}, hh ? `${hh.abre} às ${hh.fecha}${hh.intervalo ? ` · pausa ${hh.intervalo.inicio}–${hh.intervalo.fim}` : ''}` : 'Fechado')));
   // domingo por último fica mais natural
   horarios.push(horarios.shift());
 

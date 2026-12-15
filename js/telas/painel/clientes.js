@@ -6,7 +6,7 @@ import { h, preencher, icone, toast, abrirModal, campo } from '../../utils/dom.j
 import { moeda, telefone, dataCompleta, iniciais, hora, aplicarMascaraTelefone } from '../../utils/formato.js';
 import { montarPainel, tratarErro, etiquetaStatus } from './layout.js';
 
-const { conteudo, acoes } = montarPainel({ pagina: 'clientes', titulo: 'Clientes' });
+const { conteudo, acoes } = await montarPainel({ pagina: 'clientes', titulo: 'Clientes' });
 acoes.append(h('button', { type: 'button', class: 'btn btn-primario', onclick: () => modalCliente() }, icone('mais'), 'Nova cliente'));
 
 const busca = h('input', { type: 'search', class: 'entrada', placeholder: 'Buscar por nome ou WhatsApp', 'aria-label': 'Buscar cliente' });

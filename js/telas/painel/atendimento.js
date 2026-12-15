@@ -5,9 +5,9 @@ import * as api from '../../api/index.js';
 import { h, preencher, icone, toast, confirmar } from '../../utils/dom.js';
 import { moeda, isoDia, dataPorExtenso, hora, telefone, iniciais, dataCompleta } from '../../utils/formato.js';
 import { METODOS_PAGAMENTO } from '../../regras/pagamento.js';
-import { montarPainel, tratarErro, etiquetaStatus } from './layout.js';
+import { montarPainel, tratarErro, etiquetaStatus, avatar } from './layout.js';
 
-const { conteudo, acoes } = montarPainel({ pagina: 'agenda', titulo: 'Atendimento' });
+const { conteudo, acoes, usuario } = await montarPainel({ pagina: 'agenda', titulo: 'Atendimento' });
 const id = new URLSearchParams(location.search).get('id');
 let metodo = 'pix';
 
@@ -39,7 +39,10 @@ function desenhar(a) {
           h('div', { class: 'icone-bloco tom-rosa', style: { width: '56px', height: '56px', borderRadius: '50%', fontWeight: '800', fontSize: '18px' } }, iniciais(c.nome)),
           h('div', { style: { flex: '1', minWidth: '0' } },
             h('h2', {}, c.nome),
-            h('p', { class: 'texto-suave texto-pequeno' }, `${dataPorExtenso(a.inicio)} · ${hora(a.inicio)} às ${hora(a.fim)}`)),
+            h('p', { class: 'texto-suave texto-pequeno' }, `${dataPorExtenso(a.inicio)} · ${hora(a.inicio)} às ${hora(a.fim)}`),
+            h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' } },
+              a.profissional ? h('span', { class: 'chip chip-pessoa' }, avatar(a.profissional, 18), `Com ${a.profissional.nome}`) : null,
+              a.origem === 'encaixe' ? h('span', { class: 'chip' }, 'Encaixe · sem sinal') : null)),
           etiquetaStatus(a.status)
         ),
         // Serviços
@@ -56,7 +59,7 @@ function desenhar(a) {
         h('div', { class: 'aviso aviso-info' }, icone('info'),
           h('div', {}, h('strong', {}, 'Observações da cliente'),
             h('p', {}, c.observacoes || 'Nenhuma observação ainda.'),
-            h('a', { href: `clientes.html?id=${encodeURIComponent(c.id || '')}`, class: 'texto-pequeno' }, 'Ver ficha da cliente'))),
+            usuario.ehDona ? h('a', { href: `clientes.html?id=${encodeURIComponent(c.id || '')}`, class: 'texto-pequeno' }, 'Ver ficha da cliente') : null)),
         c.telefone ? h('a', { class: 'btn btn-secundario', href: `https://wa.me/55${c.telefone}`, target: '_blank', rel: 'noopener noreferrer' },
           icone('whatsapp'), `Chamar no WhatsApp · ${telefone(c.telefone)}`) : null
       ),

@@ -6,7 +6,7 @@ import { h, preencher, icone } from '../../utils/dom.js';
 import { moeda, isoDia } from '../../utils/formato.js';
 import { montarPainel, tratarErro } from './layout.js';
 
-const { conteudo } = montarPainel({ pagina: 'financeiro', titulo: 'Financeiro' });
+const { conteudo } = await montarPainel({ pagina: 'financeiro', titulo: 'Financeiro' });
 
 const hoje = new Date();
 const PERIODOS = [
@@ -41,6 +41,10 @@ async function carregar() {
         numero('Atendimentos', r.atendimentos, `ticket médio ${moeda(r.ticketMedio)}`),
         numero('A receber', moeda(r.aReceber), 'restante dos confirmados'),
         numero('Faltas', r.faltas, `sinais retidos: ${moeda(r.sinaisRetidos)}`)),
+      r.porProfissional.length > 1 ? h('div', { class: 'card' },
+        h('h2', { style: { marginBottom: '12px' } }, 'Por profissional'),
+        h('p', { class: 'texto-suave texto-pequeno', style: { marginBottom: '8px' } }, 'Atendimentos concluídos no período e o valor dos serviços. Ajuda a calcular o repasse de cada uma.'),
+        r.porProfissional.map(p => h('div', { class: 'linha-info' }, h('span', {}, `${p.nome} · ${p.atendimentos} atendimento${p.atendimentos === 1 ? '' : 's'}`), h('span', {}, moeda(p.valor))))) : null,
       h('div', { class: 'duas-colunas' },
         h('div', { class: 'card' },
           h('h2', { style: { marginBottom: '12px' } }, 'Serviços mais feitos'),

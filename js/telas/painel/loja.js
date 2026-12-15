@@ -6,7 +6,7 @@ import { h, preencher, icone, toast, abrirModal, campo } from '../../utils/dom.j
 import { moeda } from '../../utils/formato.js';
 import { montarPainel, tratarErro } from './layout.js';
 
-const { conteudo, acoes } = montarPainel({ pagina: 'loja', titulo: 'Loja' });
+const { conteudo, acoes } = await montarPainel({ pagina: 'loja', titulo: 'Loja' });
 acoes.append(h('button', { type: 'button', class: 'btn btn-primario', onclick: () => modalProduto() }, icone('mais'), 'Novo produto'));
 const areaAviso = h('div', {});
 const area = h('div', {});

@@ -30,7 +30,7 @@
   width: 86px; height: 86px; border-radius: 50%;
   border: 4px solid #FFFFFF; background: var(--cor-blush); overflow: hidden;
   display: flex; align-items: center; justify-content: center;
-  font-size: 24px; font-weight: 800; color: #7A4535; flex-shrink: 0;
+  font-size: 24px; font-weight: 800; color: #8A3E56; flex-shrink: 0;
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.15); }
 .perfil h1 { margin-top: 10px; }
@@ -58,7 +58,7 @@
 .servico-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .marcador {
   width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
-  border: 2px solid #DCC5BC; background: #FFFFFF; color: #FFFFFF;
+  border: 2px solid #E3C5CF; background: #FFFFFF; color: #FFFFFF;
   display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
 }
 .marcador[aria-pressed="true"] { background: var(--cor-primaria); border-color: var(--cor-primaria); }
@@ -90,7 +90,7 @@
   position: relative; z-index: 1; width: 44px; height: 44px;
   border-radius: 50% 50% 50% 4px; transform: rotate(-45deg);
   background: var(--cor-primaria); display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 6px 14px rgba(169, 87, 63, 0.35);
+  box-shadow: 0 6px 14px rgba(179, 84, 111, 0.35);
 }
 .mapa-pino::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF; }
 
@@ -135,12 +135,12 @@
   font-size: 14px; font-weight: 700;
 }
 .horario[aria-pressed="true"] { background: var(--cor-primaria); color: #FFFFFF; }
-.horario:disabled { background: #F3E9E5; color: #A8908A; text-decoration: line-through; box-shadow: none; cursor: not-allowed; }
+.horario:disabled { background: #F5ECEF; color: #A8908A; text-decoration: line-through; box-shadow: none; cursor: not-allowed; }
 
 .codigo-entrada { letter-spacing: 10px; text-align: center; font-size: 24px !important; font-weight: 800; }
 
 .cartao-pix { background: var(--cor-escura); color: #FFFFFF; border-radius: 24px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
-.cartao-pix .rotulo-claro { font-size: 12px; font-weight: 700; letter-spacing: .6px; color: #F4C9B8; }
+.cartao-pix .rotulo-claro { font-size: 12px; font-weight: 700; letter-spacing: .6px; color: #F7C6D3; }
 .cartao-pix .valor { font-size: 34px; font-weight: 800; letter-spacing: -.5px; }
 .cartao-pix .linha-info span { color: #EBD5DC !important; font-weight: 500 !important; }
 .cronometro { align-self: flex-start; font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 12px; background: #FFE9B8; color: #6E4A10; }
@@ -155,7 +155,7 @@
   width: 104px; height: 104px; border-radius: 34px; margin: 8px auto 0;
   background: var(--cor-primaria); color: #FFFFFF;
   display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 14px 30px rgba(169, 87, 63, 0.30);
+  box-shadow: 0 14px 30px rgba(179, 84, 111, 0.30);
 }
 .sucesso-icone svg { width: 50px; height: 50px; stroke-width: 2.4; }
 .ingresso-divisor { border-top: 2px dashed var(--cor-borda-suave); margin: 4px 0; }
@@ -207,4 +207,52 @@
 /* Toques: no tablet os alvos continuam grandes (mínimo 44px) */
 @media (hover: none) {
   .ver-detalhes { min-height: 44px; }
+}
+
+/* ---------- Aviso da reserva (destaque na entrada) ---------- */
+.aviso-reserva {
+  margin: 16px 16px 0;
+  background: var(--cor-primaria); color: #FFFFFF;
+  border-radius: 22px; padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 14px;
+  box-shadow: var(--sombra-destaque);
+}
+.aviso-reserva-topo { display: flex; gap: 12px; align-items: flex-start; }
+.aviso-reserva-topo strong { display: block; font-size: 16px; font-weight: 800; margin-bottom: 2px; }
+.aviso-reserva-topo p { font-size: 14px; line-height: 1.5; color: #FFF3F6; }
+.aviso-reserva-icone {
+  width: 42px; height: 42px; border-radius: 14px; flex-shrink: 0;
+  background: #FFFFFF; color: var(--cor-primaria);
+  display: flex; align-items: center; justify-content: center;
+}
+.aviso-reserva-icone svg { width: 22px; height: 22px; }
+.aviso-reserva-itens { display: flex; gap: 8px; flex-wrap: wrap; }
+.aviso-reserva-itens span {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 6px 10px; border-radius: 12px; font-size: 12px; font-weight: 700;
+}
+.aviso-reserva-itens svg { width: 15px; height: 15px; }
+
+/* ---------- Quem faz o serviço ---------- */
+.quem-faz { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--cor-texto-suave); }
+.quem-faz-fotos { display: inline-flex; }
+.quem-faz-fotos .avatar-pessoa + .avatar-pessoa { margin-left: -6px; }
+
+/* ---------- Escolha da profissional ---------- */
+.profissionais { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+.cartao-profissional {
+  flex: 0 0 auto; min-width: 104px; max-width: 140px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 14px 10px 12px; border-radius: 20px; cursor: pointer;
+  background: var(--cor-superficie); border: 2px solid transparent; box-shadow: var(--sombra-leve);
+  font-size: 13px; font-weight: 700; text-align: center;
+}
+.cartao-profissional[aria-pressed="true"] { border-color: var(--cor-primaria); box-shadow: var(--sombra-destaque); }
+.cartao-profissional small { font-weight: 500; color: var(--cor-texto-suave); font-size: 11px; }
+
+@media (min-width: 720px) {
+  .aviso-reserva { margin: 20px 28px 0; padding: 18px 22px; flex-direction: row; align-items: center; justify-content: space-between; }
+  .aviso-reserva-topo { flex: 1; }
+  .aviso-reserva-itens { flex-direction: column; flex-shrink: 0; }
 }

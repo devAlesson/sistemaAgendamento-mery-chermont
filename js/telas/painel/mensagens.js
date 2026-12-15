@@ -9,10 +9,10 @@ import { dataCompleta, hora, dataCurta, diaSemanaLongo } from '../../utils/forma
 import { preencherModelo, VARIAVEIS_DISPONIVEIS, TIPOS_MENSAGEM } from '../../regras/mensagens.js';
 import { montarPainel, tratarErro } from './layout.js';
 
-const { conteudo } = montarPainel({ pagina: 'mensagens', titulo: 'Mensagens' });
+const { conteudo } = await montarPainel({ pagina: 'mensagens', titulo: 'Mensagens' });
 
 const EXEMPLO = {
-  nome: 'Juliana', servico: 'Unhas de fibra', data: 'sexta, 20 de novembro', hora: '15:00',
+  nome: 'Juliana', servico: 'Unhas de fibra', profissional: 'Mery', data: 'sexta, 20 de novembro', hora: '15:00',
   endereco: '[Rua e número], Miritizal — Muaná, PA', mapa: 'maps.app.goo.gl/…', restante: 'R$ 129,49'
 };
 

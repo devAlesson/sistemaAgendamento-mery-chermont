@@ -9,7 +9,7 @@ import { validarImagem, TIPOS_IMAGEM } from '../../utils/validacao.js';
 import { reduzirImagem } from '../../utils/imagem.js';
 import { montarPainel, tratarErro } from './layout.js';
 
-const { conteudo, acoes } = montarPainel({ pagina: 'portfolio', titulo: 'Portfólio' });
+const { conteudo, acoes } = await montarPainel({ pagina: 'portfolio', titulo: 'Portfólio' });
 acoes.append(h('button', { type: 'button', class: 'btn btn-primario', onclick: modalNovaFoto }, icone('mais'), 'Adicionar foto'));
 const area = h('div', { class: 'grade-fotos' });
 conteudo.append(

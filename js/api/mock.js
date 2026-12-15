@@ -13,7 +13,7 @@
 // acontece no servidor ou em um serviço externo.
 // ==========================================================
 import { gerarDadosIniciais, VERSAO_DADOS } from './dados-iniciais.js';
-import { periodosOcupados, gerarHorarios, horarioEstaLivre } from '../regras/agenda.js';
+import { periodosOcupados, gerarHorarios, horarioEstaLivre, fazTodosOsServicos, expedienteDoDia, validarExpediente } from '../regras/agenda.js';
 import { totalServicos, duracaoServicos, calcularSinal, faltaPagar } from '../regras/pagamento.js';
 import { preencherModelo } from '../regras/mensagens.js';
 import { soNumeros, isoDia, juntarDiaHora, diaParaData, dataPorExtenso, hora, moeda, primeiroNome, centavos } from '../utils/formato.js';
@@ -21,7 +21,7 @@ import { validarTelefone, validarNome, validarNascimento, validarPreco, validarD
 
 const CHAVE_BANCO = 'mc_demo_banco';
 const CHAVE_SESSAO_CLIENTE = 'mc_demo_sessao_cliente';
-const CHAVE_SESSAO_DONA = 'mc_demo_sessao_dona';
+const CHAVE_SESSAO_PAINEL = 'mc_demo_sessao_painel';
 
 /** Erro "de negócio": a mensagem pode ser mostrada para a usuária */
 export class ErroApi extends Error {
@@ -69,7 +69,17 @@ function expirarPixVencidos(banco) {
 function montarAgendamento(banco, a) {
   const cliente = banco.clientes.find(c => c.id === a.clienteId) || null;
   const servicos = banco.servicos.filter(s => a.servicoIds.includes(s.id));
-  return { ...copia(a), cliente: cliente ? copia(cliente) : null, servicos: copia(servicos), faltaPagar: faltaPagar(a) };
+  const prof = banco.profissionais.find(p => p.id === a.profissionalId);
+  return {
+    ...copia(a), cliente: cliente ? copia(cliente) : null, servicos: copia(servicos), faltaPagar: faltaPagar(a),
+    profissional: prof ? perfilPublico(prof) : null
+  };
+}
+
+/** Só o que pode ser mostrado de uma profissional (nunca usuário/senha) */
+function perfilPublico(p) {
+  // Dias e horários de atendimento são públicos (a cliente precisa ver o calendário)
+  return { id: p.id, nome: p.nome, foto: p.foto || null, papel: p.papel, servicoIds: [...p.servicoIds], ativo: p.ativo, horarios: copia(p.horarios) };
 }
 
 function textoEndereco(config) {
@@ -84,6 +94,7 @@ function registrarMensagem(banco, { clienteId, tipo, agendamento }) {
   const texto = preencherModelo(banco.modelos[tipo], {
     nome: primeiroNome(cliente.nome),
     servico: servicos.map(s => s.nome).join(' + '),
+    profissional: agendamento ? primeiroNome(banco.profissionais.find(p => p.id === agendamento.profissionalId)?.nome || '') : '',
     data: agendamento ? dataPorExtenso(agendamento.inicio) : '',
     hora: agendamento ? hora(agendamento.inicio) : '',
     restante: agendamento ? moeda(faltaPagar(agendamento)) : '',
@@ -103,9 +114,14 @@ function registrarMensagem(banco, { clienteId, tipo, agendamento }) {
 export async function obterPaginaPublica() {
   await esperar();
   const b = lerBanco();
+  const ativas = b.profissionais.filter(p => p.ativo);
+  const dona = b.profissionais.find(p => p.papel === 'dona');
   return copia({
-    config: b.config,
-    servicos: b.servicos.filter(s => s.ativo),
+    config: { ...b.config, horariosDona: dona?.horarios || {} },
+    fotoDona: dona?.foto || null,
+    // Só aparece o serviço que alguma profissional ativa faz
+    servicos: b.servicos.filter(s => s.ativo && ativas.some(p => p.servicoIds.includes(s.id))),
+    profissionais: ativas.map(perfilPublico),
     portfolio: b.portfolio,
     produtos: b.produtos.filter(p => p.ativo)
   });
@@ -215,20 +231,22 @@ export async function cadastrarCliente({ nome, nascimento, consentimentoMensagen
  * exatamente como num dia lotado. A resposta tem o mesmo formato,
  * para não dar nenhuma pista. (No real, isso é decidido no servidor.)
  */
-export async function listarHorariosCliente({ isoDiaTexto, servicoIds }) {
+export async function listarHorariosCliente({ isoDiaTexto, servicoIds, profissionalId }) {
   await esperar(150);
   const b = lerBanco();
   const { cliente } = clienteDaSessao(b);
   const servs = b.servicos.filter(s => s.ativo && servicoIds.includes(s.id));
   if (!servs.length) throw new ErroApi('Escolha pelo menos um serviço.', 'sem_servico');
-  const ocupados = periodosOcupados(b.agendamentos, b.bloqueios);
-  const horarios = gerarHorarios({ config: b.config, isoDiaTexto, duracaoMinutos: duracaoServicos(servs), ocupados });
+  const profissional = b.profissionais.find(p => p.id === profissionalId);
+  if (!profissional || !fazTodosOsServicos(profissional, servs.map(s => s.id))) throw new ErroApi('Escolha a profissional.', 'sem_profissional');
+  const ocupados = periodosOcupados(b.agendamentos, b.bloqueios, profissional.id);
+  const horarios = gerarHorarios({ config: b.config, profissional, isoDiaTexto, duracaoMinutos: duracaoServicos(servs), ocupados });
   if (cliente?.restrita) return horarios.map(hh => ({ hora: hh.hora, livre: false }));
   return horarios;
 }
 
 /** Cria a reserva e o Pix do sinal. O horário fica segurado até o Pix vencer. */
-export async function criarReserva({ servicoIds, isoDiaTexto, horaTexto }) {
+export async function criarReserva({ servicoIds, profissionalId, isoDiaTexto, horaTexto }) {
   await esperar(400);
   const b = lerBanco();
   const { cliente } = clienteDaSessao(b);
@@ -236,18 +254,21 @@ export async function criarReserva({ servicoIds, isoDiaTexto, horaTexto }) {
   const servs = b.servicos.filter(s => s.ativo && servicoIds.includes(s.id));
   if (!servs.length) throw new ErroApi('Escolha pelo menos um serviço.', 'sem_servico');
 
+  const profissional = b.profissionais.find(p => p.id === profissionalId);
+  if (!profissional || !fazTodosOsServicos(profissional, servs.map(s => s.id))) throw new ErroApi('Essa profissional não faz o serviço escolhido.', 'profissional_invalida');
+
   const inicio = juntarDiaHora(isoDiaTexto, horaTexto);
   const duracao = duracaoServicos(servs);
-  const ocupados = periodosOcupados(b.agendamentos, b.bloqueios);
+  const ocupados = periodosOcupados(b.agendamentos, b.bloqueios, profissional.id);
   // Confere DE NOVO na hora de salvar: alguém pode ter pego o horário nesse meio-tempo
-  const livre = !cliente.restrita && horarioEstaLivre({ config: b.config, inicio, duracaoMinutos: duracao, ocupados });
+  const livre = !cliente.restrita && horarioEstaLivre({ config: b.config, profissional, inicio, duracaoMinutos: duracao, ocupados });
   if (!livre) throw new ErroApi('Esse horário acabou de ficar indisponível. Escolha outro.', 'horario_ocupado');
 
   // O valor é calculado aqui ("no servidor"), nunca aceito pronto da tela
   const total = totalServicos(servs);
   const sinal = calcularSinal(total, b.config.sinalPercentual);
   const agendamento = {
-    id: novoId('ag'), clienteId: cliente.id, servicoIds: servs.map(s => s.id),
+    id: novoId('ag'), clienteId: cliente.id, servicoIds: servs.map(s => s.id), profissionalId: profissional.id,
     inicio: inicio.toISOString(), fim: new Date(inicio.getTime() + duracao * 60000).toISOString(),
     total, sinal, status: 'pendente', pagamentos: [], criadoEm: new Date().toISOString(),
     pixExpiraEm: new Date(Date.now() + b.config.prazoPagamentoMinutos * 60000).toISOString(),
@@ -293,75 +314,193 @@ export async function simularPagamentoPix(id) {
 }
 
 // ==========================================================
-// PAINEL DA DONA
+// PAINEL (DONA E PROFISSIONAIS)
 // ==========================================================
 
 /**
- * SIMULADO: login de demonstração com senha fixa.
- * No real: senha guardada com hash (bcrypt/argon2) no servidor,
- * limite de tentativas e cookie de sessão seguro.
- * Esconder páginas no navegador NÃO protege nada; quem protege é o servidor.
+ * SIMULADO: login de demonstração.
+ * No real: o servidor guarda só o HASH da senha (bcrypt/argon2),
+ * limita tentativas e devolve um cookie de sessão seguro (HttpOnly).
+ * Esconder páginas no navegador NÃO protege nada; quem protege é o servidor,
+ * recusando dados para quem não tem permissão (é isso que as funções
+ * exigirLogin/exigirDona abaixo representam).
  */
-export const SENHA_DEMONSTRACAO = 'mery2026';
+export const LOGINS_DEMONSTRACAO = [
+  { usuario: 'mery', senha: 'mery2026', quem: 'Mery (dona, acesso total)' },
+  { usuario: 'ana', senha: 'ana2026', quem: 'Ana (profissional, só a agenda dela)' }
+];
 
-export async function entrarPainel(senha) {
+export async function entrarPainel(usuario, senha) {
   await esperar(400);
-  if (senha !== SENHA_DEMONSTRACAO) throw new ErroApi('Senha incorreta.', 'senha_errada');
-  sessionStorage.setItem(CHAVE_SESSAO_DONA, String(Date.now()));
-  return { ok: true };
-}
-export function estaLogada() { return !!sessionStorage.getItem(CHAVE_SESSAO_DONA); }
-export async function sairPainel() { sessionStorage.removeItem(CHAVE_SESSAO_DONA); }
-
-function exigirDona() {
-  if (!estaLogada()) throw new ErroApi('Faça login para continuar.', 'sem_login');
+  const b = lerBanco();
+  const p = b.profissionais.find(x => x.usuario === String(usuario || '').trim().toLowerCase());
+  // Mesma mensagem para usuário ou senha errados: não dá pista do que existe
+  if (!p || p.senhaDemo !== senha) throw new ErroApi('Usuário ou senha incorretos.', 'login_invalido');
+  if (!p.ativo) throw new ErroApi('Seu acesso está desativado. Fale com a Mery.', 'inativa');
+  sessionStorage.setItem(CHAVE_SESSAO_PAINEL, JSON.stringify({ profissionalId: p.id, em: Date.now() }));
+  return { papel: p.papel };
 }
 
-// ---------- Configurações ----------
+function sessaoPainel() {
+  try { return JSON.parse(sessionStorage.getItem(CHAVE_SESSAO_PAINEL)); } catch { return null; }
+}
+export function estaLogada() { return !!sessaoPainel()?.profissionalId; }
+export async function sairPainel() { sessionStorage.removeItem(CHAVE_SESSAO_PAINEL); }
+
+/** Quem está logada agora. Devolve null se ninguém. */
+export async function usuarioAtual() {
+  const s = sessaoPainel();
+  if (!s) return null;
+  const p = lerBanco().profissionais.find(x => x.id === s.profissionalId && x.ativo);
+  return p ? { ...perfilPublico(p), usuario: p.usuario } : null;
+}
+
+/** Qualquer pessoa logada (dona ou profissional) */
+function exigirLogin(b) {
+  const s = sessaoPainel();
+  const p = s && b.profissionais.find(x => x.id === s.profissionalId && x.ativo);
+  if (!p) throw new ErroApi('Faça login para continuar.', 'sem_login');
+  return { eu: p, ehDona: p.papel === 'dona' };
+}
+
+/** Só a dona (acesso total) */
+function exigirDona(b = lerBanco()) {
+  const { eu, ehDona } = exigirLogin(b);
+  if (!ehDona) throw new ErroApi('Só a dona tem acesso a essa parte.', 'sem_permissao');
+  return eu;
+}
+
+/** Profissional só mexe no que é dela; a dona mexe em tudo */
+function exigirAcessoAoAgendamento(b, a) {
+  const { eu, ehDona } = exigirLogin(b);
+  if (!a || (!ehDona && a.profissionalId !== eu.id)) throw new ErroApi('Agendamento não encontrado.', 'nao_encontrado');
+}
+
+/** Cada pessoa troca a própria foto de perfil */
+export async function atualizarMinhaFoto(imagem) {
+  await esperar(300);
+  const b = lerBanco();
+  const { eu } = exigirLogin(b);
+  if (imagem !== null && !String(imagem).startsWith('data:image/jpeg')) throw new ErroApi('Foto inválida.');
+  eu.foto = imagem;
+  gravarBanco(b);
+  return perfilPublico(eu);
+}
+
+// ---------- Configurações do studio ----------
 export async function obterConfig() {
   await esperar(60);
   return copia(lerBanco().config);
 }
 
 export async function salvarConfig(novaConfig) {
-  exigirDona(); await esperar();
+  await esperar();
   const b = lerBanco();
-  const pct = Number(novaConfig.sinalPercentual);
-  if (!(pct >= 0 && pct <= 100)) throw new ErroApi('O sinal deve ser entre 0 e 100%.');
-  for (const [dia, h] of Object.entries(novaConfig.horarios || {})) {
-    if (h && !(h.abre < h.fecha)) throw new ErroApi(`Confira o horário de ${['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][dia]}: abre depois de fechar.`);
+  exigirDona(b);
+  if ('sinalPercentual' in novaConfig) {
+    const pct = Number(novaConfig.sinalPercentual);
+    if (!(pct >= 0 && pct <= 100)) throw new ErroApi('O sinal deve ser entre 0 e 100%.');
   }
   if (typeof novaConfig.mensagemDivulgacao === 'string') novaConfig.mensagemDivulgacao = novaConfig.mensagemDivulgacao.slice(0, 600);
+  delete novaConfig.horarios; // horários agora são de cada profissional
   b.config = { ...b.config, ...novaConfig, endereco: { ...b.config.endereco, ...(novaConfig.endereco || {}) } };
   gravarBanco(b);
   return copia(b.config);
 }
 
-// ---------- Agenda ----------
-export async function listarAgendamentos({ deIso, ateIso }) {
-  exigirDona(); await esperar();
+// ---------- Profissionais ----------
+/** Lista para o painel. A profissional comum só enxerga ela mesma. */
+export async function listarProfissionais({ incluirInativas = false } = {}) {
+  await esperar(80);
   const b = lerBanco();
+  const { eu, ehDona } = exigirLogin(b);
+  const lista = ehDona ? b.profissionais : b.profissionais.filter(p => p.id === eu.id);
+  return lista.filter(p => incluirInativas || p.ativo).map(p => ({
+    ...perfilPublico(p), horarios: copia(p.horarios),
+    usuario: ehDona ? p.usuario : undefined
+  }));
+}
+
+const NOMES_DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+export async function salvarProfissional(dados) {
+  await esperar(250);
+  const b = lerBanco();
+  exigirDona(b);
+  const erro = validarNome(dados.nome);
+  if (erro) throw new ErroApi(erro);
+  const usuario = String(dados.usuario || '').trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,20}$/.test(usuario)) throw new ErroApi('Usuário: de 3 a 20 letras minúsculas ou números, sem espaço.');
+  if (b.profissionais.some(p => p.usuario === usuario && p.id !== dados.id)) throw new ErroApi('Esse usuário já existe.');
+  const servicoIds = (dados.servicoIds || []).filter(id => b.servicos.some(s => s.id === id));
+  if (!servicoIds.length) throw new ErroApi('Marque pelo menos um serviço que ela faz.');
+  const horarios = {};
+  for (let d = 0; d <= 6; d++) {
+    const h = dados.horarios?.[d] || null;
+    const erroDia = validarExpediente(NOMES_DIAS[d], h);
+    if (erroDia) throw new ErroApi(erroDia);
+    horarios[d] = h ? { abre: h.abre, fecha: h.fecha, intervalo: h.intervalo?.inicio ? { inicio: h.intervalo.inicio, fim: h.intervalo.fim } : null } : null;
+  }
+  if (!Object.values(horarios).some(Boolean)) throw new ErroApi('Marque pelo menos um dia de atendimento.');
+
+  const existente = dados.id ? b.profissionais.find(p => p.id === dados.id) : null;
+  const senha = String(dados.senha || '');
+  if (!existente && senha.length < 6) throw new ErroApi('Crie uma senha com pelo menos 6 caracteres.');
+  if (existente && senha && senha.length < 6) throw new ErroApi('A nova senha precisa ter pelo menos 6 caracteres.');
+
+  const limpo = { nome: dados.nome.trim(), usuario, servicoIds, horarios };
+  if (dados.foto !== undefined) limpo.foto = dados.foto;
+  if (senha) limpo.senhaDemo = senha; // SIMULADO: no real o servidor guarda só o hash
+  if (existente) {
+    if (existente.papel === 'dona') limpo.servicoIds = servicoIds; // a dona pode escolher os dela também
+    Object.assign(existente, limpo);
+  } else {
+    b.profissionais.push({ id: novoId('p'), papel: 'profissional', ativo: true, foto: null, ...limpo });
+  }
+  gravarBanco(b);
+}
+
+export async function alternarProfissional(id) {
+  await esperar(150);
+  const b = lerBanco();
+  exigirDona(b);
+  const p = b.profissionais.find(x => x.id === id);
+  if (!p) throw new ErroApi('Profissional não encontrada.');
+  if (p.papel === 'dona') throw new ErroApi('A conta da dona não pode ser desativada.');
+  p.ativo = !p.ativo;
+  gravarBanco(b);
+  return p.ativo;
+}
+
+// ---------- Agenda ----------
+/** A dona vê todas (ou filtra); a profissional vê só a própria agenda */
+export async function listarAgendamentos({ deIso, ateIso, profissionalId = null }) {
+  await esperar();
+  const b = lerBanco();
+  const { eu, ehDona } = exigirLogin(b);
+  const filtro = ehDona ? profissionalId : eu.id;
   const de = diaParaData(deIso);
   const ate = new Date(diaParaData(ateIso).getTime() + 86400000);
   return b.agendamentos
     .filter(a => new Date(a.inicio) >= de && new Date(a.inicio) < ate)
+    .filter(a => !filtro || a.profissionalId === filtro)
     .sort((x, y) => new Date(x.inicio) - new Date(y.inicio))
     .map(a => montarAgendamento(b, a));
 }
 
 export async function obterAgendamento(id) {
-  exigirDona(); await esperar(80);
+  await esperar(80);
   const b = lerBanco();
   const a = b.agendamentos.find(x => x.id === id);
-  if (!a) throw new ErroApi('Agendamento não encontrado.', 'nao_encontrado');
+  exigirAcessoAoAgendamento(b, a);
   return montarAgendamento(b, a);
 }
 
 export async function registrarPagamento(id, { metodo, valor }) {
-  exigirDona(); await esperar(300);
+  await esperar(300);
   const b = lerBanco();
   const a = b.agendamentos.find(x => x.id === id);
-  if (!a) throw new ErroApi('Agendamento não encontrado.');
+  exigirAcessoAoAgendamento(b, a);
   const falta = faltaPagar(a);
   const v = centavos(valor ?? falta);
   if (!(v > 0)) throw new ErroApi('Informe um valor maior que zero.');
@@ -373,73 +512,109 @@ export async function registrarPagamento(id, { metodo, valor }) {
 }
 
 export async function alterarStatus(id, status) {
-  exigirDona(); await esperar(200);
+  await esperar(200);
   const permitidos = ['confirmado', 'concluido', 'cancelado', 'faltou'];
   if (!permitidos.includes(status)) throw new ErroApi('Status inválido.');
   const b = lerBanco();
   const a = b.agendamentos.find(x => x.id === id);
-  if (!a) throw new ErroApi('Agendamento não encontrado.');
+  exigirAcessoAoAgendamento(b, a);
   a.status = status;
   gravarBanco(b);
   return montarAgendamento(b, a);
 }
 
-/** Horários para a dona marcar manualmente (sem regra de antecedência e sem restrição) */
-export async function listarHorariosDona({ isoDiaTexto, servicoIds, ignorarId = null }) {
-  exigirDona(); await esperar(80);
+/** Lista simples de clientes para escolher no encaixe (dona e profissionais) */
+export async function listarClientesParaEncaixe() {
+  await esperar(60);
   const b = lerBanco();
-  const servs = b.servicos.filter(s => servicoIds.includes(s.id));
-  if (!servs.length) return [];
-  const ocupados = periodosOcupados(b.agendamentos.filter(a => a.id !== ignorarId), b.bloqueios);
-  return gerarHorarios({
-    config: { ...b.config, antecedenciaMinimaHoras: 0 }, isoDiaTexto,
-    duracaoMinutos: duracaoServicos(servs), ocupados
-  });
+  exigirLogin(b);
+  return b.clientes.map(c => ({ id: c.id, nome: c.nome })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
 }
 
-export async function criarAgendamentoManual({ clienteId, servicoIds, isoDiaTexto, horaTexto, sinalPago, metodoSinal = 'pix' }) {
-  exigirDona(); await esperar(300);
+/**
+ * ENCAIXE: a dona (ou a profissional, na própria agenda) coloca a cliente
+ * no horário que quiser, SEM sinal. Tudo é pago no fechamento.
+ * Se o horário bater com outro atendimento, intervalo ou bloqueio, o sistema
+ * avisa (erro 'conflito'); se ela confirmar, chamamos de novo com forcar = true.
+ */
+export async function criarEncaixe({ clienteId, novaCliente, servicoIds, profissionalId, isoDiaTexto, horaTexto, forcar = false }) {
+  await esperar(300);
   const b = lerBanco();
-  const cliente = b.clientes.find(c => c.id === clienteId);
-  if (!cliente) throw new ErroApi('Escolha a cliente.');
+  const { eu, ehDona } = exigirLogin(b);
+  const profissional = b.profissionais.find(p => p.id === (ehDona ? profissionalId : eu.id) && p.ativo);
+  if (!profissional) throw new ErroApi('Escolha a profissional.');
   const servs = b.servicos.filter(s => servicoIds.includes(s.id));
   if (!servs.length) throw new ErroApi('Escolha pelo menos um serviço.');
-  if (!horaTexto) throw new ErroApi('Escolha o horário.');
+  if (!fazTodosOsServicos(profissional, servs.map(s => s.id))) throw new ErroApi(`${primeiroNome(profissional.nome)} não faz um dos serviços escolhidos.`);
+  if (!isoDiaTexto || !horaTexto) throw new ErroApi('Escolha o dia e a hora.');
+
+  // Cliente: uma já cadastrada ou uma nova, só com nome (WhatsApp é opcional)
+  let cliente = b.clientes.find(c => c.id === clienteId);
+  if (!cliente) {
+    const nome = String(novaCliente?.nome || '').trim();
+    const erroNome = validarNome(nome);
+    if (erroNome) throw new ErroApi(erroNome === 'Informe o nome completo.' ? 'Escolha a cliente ou digite o nome dela.' : erroNome);
+    const tel = soNumeros(novaCliente?.telefone);
+    if (tel) {
+      const erroTel = validarTelefone(tel);
+      if (erroTel) throw new ErroApi(erroTel);
+      if (b.clientes.some(c => c.telefone === tel)) throw new ErroApi('Já existe cliente com esse WhatsApp. Escolha na lista.');
+    }
+    cliente = { id: novoId('cli'), nome, telefone: tel, nascimento: '', consentimentoMensagens: false,
+      criadoEm: new Date().toISOString(), observacoes: '', restrita: false, restricaoMotivo: '', restricaoEm: null };
+  }
+
   const inicio = juntarDiaHora(isoDiaTexto, horaTexto);
-  const duracao = duracaoServicos(servs);
-  const ocupados = periodosOcupados(b.agendamentos, b.bloqueios);
-  const livre = horarioEstaLivre({ config: { ...b.config, antecedenciaMinimaHoras: 0 }, inicio, duracaoMinutos: duracao, ocupados, agora: new Date(0) });
-  if (!livre) throw new ErroApi('Esse horário bate com outro agendamento ou bloqueio.');
-  const total = totalServicos(servs);
-  const sinal = calcularSinal(total, b.config.sinalPercentual);
+  const fim = new Date(inicio.getTime() + duracaoServicos(servs) * 60000);
+  if (!forcar) {
+    const avisos = [];
+    const exp = expedienteDoDia(b.config, profissional, isoDiaTexto);
+    if (!exp) avisos.push(`${primeiroNome(profissional.nome)} não atende nesse dia`);
+    else {
+      if (inicio < juntarDiaHora(isoDiaTexto, exp.abre) || fim > juntarDiaHora(isoDiaTexto, exp.fecha)) avisos.push('fica fora do horário de atendimento');
+      if (exp.intervalo && inicio < juntarDiaHora(isoDiaTexto, exp.intervalo.fim) && juntarDiaHora(isoDiaTexto, exp.intervalo.inicio) < fim) avisos.push('pega o horário do intervalo');
+    }
+    const conflitos = periodosOcupados(b.agendamentos, b.bloqueios, profissional.id).filter(o => inicio < o.fim && o.inicio < fim);
+    if (conflitos.length) avisos.push(`bate com ${conflitos.length} atendimento(s) ou bloqueio já marcado(s)`);
+    if (avisos.length) throw new ErroApi(`Atenção: esse encaixe ${avisos.join(', ')}. Quer encaixar mesmo assim?`, 'conflito');
+  }
+
+  if (!b.clientes.includes(cliente)) b.clientes.push(cliente);
   const a = {
-    id: novoId('ag'), clienteId, servicoIds: servs.map(s => s.id),
-    inicio: inicio.toISOString(), fim: new Date(inicio.getTime() + duracao * 60000).toISOString(),
-    total, sinal, status: 'confirmado',
-    pagamentos: sinalPago ? [{ tipo: 'sinal', valor: sinal, metodo: metodoSinal, em: new Date().toISOString() }] : [],
-    criadoEm: new Date().toISOString(), pixExpiraEm: null, origem: 'manual'
+    id: novoId('ag'), clienteId: cliente.id, servicoIds: servs.map(s => s.id), profissionalId: profissional.id,
+    inicio: inicio.toISOString(), fim: fim.toISOString(),
+    total: totalServicos(servs), sinal: 0, status: 'confirmado', pagamentos: [],
+    criadoEm: new Date().toISOString(), pixExpiraEm: null, origem: 'encaixe'
   };
   b.agendamentos.push(a);
-  registrarMensagem(b, { clienteId, tipo: 'confirmacao', agendamento: a });
+  registrarMensagem(b, { clienteId: cliente.id, tipo: 'confirmacao', agendamento: a });
   gravarBanco(b);
   return montarAgendamento(b, a);
 }
 
 // ---------- Bloqueios ----------
 export async function listarBloqueios() {
-  exigirDona(); await esperar(80);
+  await esperar(80);
   const b = lerBanco();
+  const { eu, ehDona } = exigirLogin(b);
   const hoje = diaParaData(isoDia(new Date()));
-  return copia(b.bloqueios.filter(x => new Date(x.fim) >= hoje).sort((x, y) => new Date(x.inicio) - new Date(y.inicio)));
+  return b.bloqueios
+    .filter(x => new Date(x.fim) >= hoje)
+    .filter(x => ehDona || !x.profissionalId || x.profissionalId === eu.id)
+    .sort((x, y) => new Date(x.inicio) - new Date(y.inicio))
+    .map(x => ({ ...copia(x), profissional: b.profissionais.find(p => p.id === x.profissionalId)?.nome || 'Studio todo' }));
 }
 
-export async function criarBloqueio({ isoDiaTexto, inicioHora, fimHora, motivo }) {
-  exigirDona(); await esperar(200);
+/** profissionalId vazio = bloqueia o studio todo (só a dona pode) */
+export async function criarBloqueio({ isoDiaTexto, inicioHora, fimHora, motivo, profissionalId = null }) {
+  await esperar(200);
+  const b = lerBanco();
+  const { eu, ehDona } = exigirLogin(b);
+  const alvo = ehDona ? (profissionalId || null) : eu.id;
   if (!isoDiaTexto || !inicioHora || !fimHora) throw new ErroApi('Preencha dia e horários.');
   if (inicioHora >= fimHora) throw new ErroApi('O fim precisa ser depois do início.');
-  const b = lerBanco();
   b.bloqueios.push({
-    id: novoId('blq'), motivo: String(motivo || '').trim().slice(0, 80) || 'Bloqueado',
+    id: novoId('blq'), profissionalId: alvo, motivo: String(motivo || '').trim().slice(0, 80) || 'Bloqueado',
     inicio: juntarDiaHora(isoDiaTexto, inicioHora).toISOString(),
     fim: juntarDiaHora(isoDiaTexto, fimHora).toISOString()
   });
@@ -447,9 +622,12 @@ export async function criarBloqueio({ isoDiaTexto, inicioHora, fimHora, motivo }
 }
 
 export async function removerBloqueio(id) {
-  exigirDona(); await esperar(150);
+  await esperar(150);
   const b = lerBanco();
-  b.bloqueios = b.bloqueios.filter(x => x.id !== id);
+  const { eu, ehDona } = exigirLogin(b);
+  const x = b.bloqueios.find(y => y.id === id);
+  if (!x || (!ehDona && x.profissionalId !== eu.id)) throw new ErroApi('Bloqueio não encontrado.');
+  b.bloqueios = b.bloqueios.filter(y => y.id !== id);
   gravarBanco(b);
 }
 
@@ -537,10 +715,18 @@ export async function salvarServico(dados) {
     inclui: (dados.inclui || []).map(i => String(i).trim()).filter(Boolean).slice(0, 8),
     tom: dados.tom || 'rosa'
   };
+  // Foto do serviço: undefined = não mexe; null = remove; texto = nova foto (já reduzida)
+  if (dados.foto !== undefined) {
+    if (dados.foto !== null && !String(dados.foto).startsWith('data:image/jpeg')) throw new ErroApi('Foto inválida.');
+    limpo.foto = dados.foto;
+  }
   if (dados.id) {
     Object.assign(b.servicos.find(s => s.id === dados.id), limpo);
   } else {
-    b.servicos.push({ id: novoId('srv'), ativo: true, icone: 'estrela', ...limpo });
+    const novo = { id: novoId('srv'), ativo: true, icone: 'estrela', foto: null, ...limpo };
+    b.servicos.push(novo);
+    // Serviço novo já entra na lista da dona; para as outras, ela marca em Profissionais
+    b.profissionais.filter(p => p.papel === 'dona').forEach(p => p.servicoIds.push(novo.id));
   }
   gravarBanco(b);
 }
@@ -687,8 +873,13 @@ export async function resumoFinanceiro({ deIso, ateIso }) {
     .map(([id, qtd]) => ({ nome: b.servicos.find(s => s.id === id)?.nome || '—', qtd }))
     .sort((x, y) => y.qtd - x.qtd).slice(0, 5);
 
+  const porProfissional = b.profissionais.map(p => {
+    const dela = concluidos.filter(a => a.profissionalId === p.id);
+    return { nome: p.nome, atendimentos: dela.length, valor: centavos(dela.reduce((s, a) => s + a.total, 0)) };
+  }).filter(x => x.atendimentos > 0 || b.profissionais.length > 1);
+
   return {
-    recebido, porMetodo, aReceber, sinaisRetidos,
+    recebido, porMetodo, aReceber, sinaisRetidos, porProfissional,
     atendimentos: concluidos.length, faltas: faltas.length,
     cancelados: ags.filter(a => a.status === 'cancelado').length,
     ticketMedio: concluidos.length ? centavos(concluidos.reduce((s, a) => s + a.total, 0) / concluidos.length) : 0,
@@ -700,5 +891,6 @@ export async function resumoFinanceiro({ deIso, ateIso }) {
 export async function restaurarDemonstracao() {
   localStorage.removeItem(CHAVE_BANCO);
   sessionStorage.removeItem(CHAVE_SESSAO_CLIENTE);
+  sessionStorage.removeItem(CHAVE_SESSAO_PAINEL);
   lerBanco();
 }

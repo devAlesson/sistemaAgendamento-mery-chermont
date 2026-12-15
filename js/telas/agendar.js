@@ -6,11 +6,11 @@
 // guarda tudo que a cliente já escolheu.
 // ==========================================================
 import * as api from '../api/index.js';
-import { h, preencher, icone, toast, mostrarErroCampo, campo } from '../utils/dom.js';
+import { h, preencher, icone, toast, mostrarErroCampo, campo, avatarPessoa } from '../utils/dom.js';
 import { moeda, duracao, isoDia, diaSemanaCurto, dataPorExtenso, hora, aplicarMascaraTelefone, primeiroNome, telefone } from '../utils/formato.js';
 import { validarTelefone, validarNome, validarNascimento } from '../utils/validacao.js';
 import { totalServicos, duracaoServicos, calcularSinal } from '../regras/pagamento.js';
-import { proximosDias } from '../regras/agenda.js';
+import { proximosDias, fazTodosOsServicos } from '../regras/agenda.js';
 import { mostrarFaixaDemo } from '../utils/demo.js';
 import { lerSelecao, limparSelecao } from './selecao.js';
 
@@ -20,6 +20,8 @@ const estado = {
   etapa: 'identificar',
   config: null,
   servicos: [],          // serviços escolhidos (objetos completos)
+  profissionais: [],     // profissionais ativas (só dados públicos)
+  profissionalId: null,  // com quem a cliente vai agendar
   telefone: '',
   codigoEnviado: false,
   cliente: null,         // { nome, cadastrada }
@@ -37,6 +39,7 @@ async function iniciar() {
   estado.config = pagina.config;
   const ids = lerSelecao();
   estado.servicos = pagina.servicos.filter(s => ids.includes(s.id));
+  estado.profissionais = pagina.profissionais;
   if (!estado.servicos.length) {
     preencher(app, topo('Agendar', 'index.html'),
       h('div', { class: 'secao' }, h('div', { class: 'vazio' },
@@ -198,106 +201,148 @@ function telaCadastro() {
   );
 }
 
-// ---------- Etapa 2: dia e horário ----------
+// ---------- Etapa 2: profissional, dia e horário ----------
 function telaHorario() {
-  const dias = proximosDias(estado.config);
-  if (!estado.diaEscolhido) estado.diaEscolhido = (dias.find(d => d.aberto) || dias[0]).iso;
-  const areaHorarios = h('div', { 'aria-live': 'polite' });
-  const botao = h('button', { type: 'button', class: 'btn btn-primario btn-grande btn-bloco', disabled: true, onclick: reservar }, 'Escolha um horário');
+  const ids = estado.servicos.map(s => s.id);
+  // Só aparece quem faz TODOS os serviços escolhidos
+  const elegiveis = estado.profissionais.filter(p => fazTodosOsServicos(p, ids));
 
-  const faixaDias = h('div', { class: 'dias', role: 'group', 'aria-label': 'Escolha o dia' },
-    dias.map(d => h('button', {
-      type: 'button', class: 'dia', 'aria-pressed': String(d.iso === estado.diaEscolhido),
-      'data-fechado': String(!d.aberto), disabled: !d.aberto,
-      'aria-label': `${dataPorExtenso(d.data)}${d.aberto ? '' : ' (fechado)'}`,
+  if (!elegiveis.length) {
+    preencher(app, topo('Dia e horário', 'index.html'), passos(2),
+      h('div', { class: 'secao' }, resumoServicos(),
+        h('div', { class: 'vazio' }, h('strong', {}, 'Esses serviços são feitos por profissionais diferentes'),
+          'Agende um serviço de cada vez, por favor.',
+          h('div', { style: { marginTop: '14px' } }, h('a', { class: 'btn btn-primario', href: 'index.html' }, 'Voltar aos serviços')))));
+    return;
+  }
+  if (!elegiveis.some(p => p.id === estado.profissionalId)) {
+    estado.profissionalId = elegiveis.length === 1 ? elegiveis[0].id : null;
+  }
+
+  const areaAgenda = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });
+  const faixaProfissionais = h('div', { class: 'profissionais', role: 'group', 'aria-label': 'Escolha a profissional' },
+    elegiveis.map(p => h('button', {
+      type: 'button', class: 'cartao-profissional', 'aria-pressed': String(p.id === estado.profissionalId),
       onclick: (e) => {
-        estado.diaEscolhido = d.iso; estado.horaEscolhida = null;
-        faixaDias.querySelectorAll('.dia').forEach(b => b.setAttribute('aria-pressed', 'false'));
+        if (estado.profissionalId === p.id) return;
+        estado.profissionalId = p.id;
+        estado.diaEscolhido = null; estado.horaEscolhida = null; estado.jaProcurouDia = false;
+        faixaProfissionais.querySelectorAll('.cartao-profissional').forEach(b => b.setAttribute('aria-pressed', 'false'));
         e.currentTarget.setAttribute('aria-pressed', 'true');
-        carregarHorarios();
+        desenharAgenda();
       }
-    }, h('small', {}, diaSemanaCurto(d.data)), h('strong', {}, d.data.getDate()))));
-
-  async function carregarHorarios() {
-    atualizarBotao();
-    preencher(areaHorarios, h('p', { class: 'texto-suave texto-pequeno' }, 'Buscando horários…'));
-    try {
-      const lista = await api.listarHorariosCliente({ isoDiaTexto: estado.diaEscolhido, servicoIds: estado.servicos.map(s => s.id) });
-      if (!lista.some(x => x.livre)) {
-        preencher(areaHorarios, h('div', { class: 'vazio' }, h('strong', {}, 'Dia lotado'), 'Não temos horários livres nesse dia. Tente outra data.'));
-        return;
-      }
-      preencher(areaHorarios, h('div', { class: 'horarios', role: 'group', 'aria-label': 'Escolha o horário' },
-        lista.map(x => h('button', {
-          type: 'button', class: 'horario', disabled: !x.livre, 'aria-pressed': String(x.hora === estado.horaEscolhida),
-          'aria-label': x.livre ? `${x.hora}` : `${x.hora} indisponível`,
-          onclick: (e) => {
-            estado.horaEscolhida = x.hora;
-            areaHorarios.querySelectorAll('.horario').forEach(b => b.setAttribute('aria-pressed', 'false'));
-            e.currentTarget.setAttribute('aria-pressed', 'true');
-            atualizarBotao();
-          }
-        }, x.hora))));
-    } catch (e) {
-      preencher(areaHorarios, h('div', { class: 'vazio' }, e.message));
-    }
-  }
-
-  function atualizarBotao() {
-    const total = totalServicos(estado.servicos);
-    if (estado.horaEscolhida) {
-      botao.disabled = false;
-      botao.textContent = `Pagar sinal de ${moeda(calcularSinal(total, estado.config.sinalPercentual))}`;
-    } else {
-      botao.disabled = true;
-      botao.textContent = 'Escolha um horário';
-    }
-  }
-
-  async function reservar() {
-    botao.disabled = true;
-    botao.textContent = 'Reservando…';
-    try {
-      estado.reserva = await api.criarReserva({
-        servicoIds: estado.servicos.map(s => s.id), isoDiaTexto: estado.diaEscolhido, horaTexto: estado.horaEscolhida
-      });
-      irPara('pagamento');
-    } catch (e) {
-      toast(e.message, 'erro');
-      estado.horaEscolhida = null;
-      carregarHorarios();
-    }
-  }
+    }, avatarPessoa(p, 64), h('span', {}, primeiroNome(p.nome)), p.papel === 'dona' ? h('small', {}, 'Nail designer') : h('small', {}, 'Profissional'))));
 
   preencher(app,
     topo('Dia e horário', 'index.html'), passos(2),
     h('div', { class: 'secao' },
       estado.cliente?.nome ? h('p', { style: { fontWeight: '700', color: 'var(--cor-primaria)' } }, `Oi, ${primeiroNome(estado.cliente.nome)}!`) : null,
       resumoServicos(),
-      h('h2', {}, 'Dia'), faixaDias,
-      h('h2', {}, 'Horário'), areaHorarios,
-      botao
+      h('h2', {}, elegiveis.length > 1 ? 'Com quem você quer fazer?' : 'Quem vai te atender'),
+      faixaProfissionais,
+      areaAgenda
     )
   );
-  escolherPrimeiroDiaComVaga().then(carregarHorarios);
+  desenharAgenda();
 
-  // Na primeira vez, pula para o primeiro dia que ainda tem vaga
-  // (ex.: à noite, o dia de hoje já acabou)
-  async function escolherPrimeiroDiaComVaga() {
-    if (estado.horaEscolhida || estado.jaProcurouDia) return;
-    estado.jaProcurouDia = true;
-    for (const d of dias.filter(x => x.aberto).slice(0, 7)) {
+  function desenharAgenda() {
+    const profissional = elegiveis.find(p => p.id === estado.profissionalId);
+    if (!profissional) {
+      preencher(areaAgenda, h('p', { class: 'texto-suave' }, 'Escolha a profissional para ver os horários.'));
+      return;
+    }
+    const dias = proximosDias(estado.config, profissional);
+    if (!estado.diaEscolhido || !dias.some(d => d.iso === estado.diaEscolhido && d.aberto)) {
+      estado.diaEscolhido = (dias.find(d => d.aberto) || dias[0]).iso;
+    }
+    const areaHorarios = h('div', { 'aria-live': 'polite' });
+    const botao = h('button', { type: 'button', class: 'btn btn-primario btn-grande btn-bloco', disabled: true, onclick: reservar }, 'Escolha um horário');
+
+    const faixaDias = h('div', { class: 'dias', role: 'group', 'aria-label': 'Escolha o dia' },
+      dias.map(d => h('button', {
+        type: 'button', class: 'dia', 'aria-pressed': String(d.iso === estado.diaEscolhido),
+        'data-fechado': String(!d.aberto), disabled: !d.aberto,
+        'aria-label': `${dataPorExtenso(d.data)}${d.aberto ? '' : ' (não atende)'}`,
+        onclick: (e) => {
+          estado.diaEscolhido = d.iso; estado.horaEscolhida = null;
+          faixaDias.querySelectorAll('.dia').forEach(b => b.setAttribute('aria-pressed', 'false'));
+          e.currentTarget.setAttribute('aria-pressed', 'true');
+          carregarHorarios();
+        }
+      }, h('small', {}, diaSemanaCurto(d.data)), h('strong', {}, d.data.getDate()))));
+
+    const pedido = (iso) => ({ isoDiaTexto: iso, servicoIds: ids, profissionalId: profissional.id });
+
+    async function carregarHorarios() {
+      atualizarBotao();
+      preencher(areaHorarios, h('p', { class: 'texto-suave texto-pequeno' }, 'Buscando horários…'));
       try {
-        const lista = await api.listarHorariosCliente({ isoDiaTexto: d.iso, servicoIds: estado.servicos.map(s => s.id) });
-        if (lista.some(x => x.livre)) {
-          estado.diaEscolhido = d.iso;
-          faixaDias.querySelectorAll('.dia').forEach((b, i) => b.setAttribute('aria-pressed', String(dias[i].iso === d.iso)));
-          const botaoDia = faixaDias.querySelector('[aria-pressed="true"]');
-          if (botaoDia) botaoDia.scrollIntoView({ block: 'nearest', inline: 'center' });
+        const lista = await api.listarHorariosCliente(pedido(estado.diaEscolhido));
+        if (!lista.some(x => x.livre)) {
+          preencher(areaHorarios, h('div', { class: 'vazio' }, h('strong', {}, 'Dia lotado'), 'Não temos horários livres nesse dia. Tente outra data.'));
           return;
         }
-      } catch { return; }
+        preencher(areaHorarios, h('div', { class: 'horarios', role: 'group', 'aria-label': 'Escolha o horário' },
+          lista.map(x => h('button', {
+            type: 'button', class: 'horario', disabled: !x.livre, 'aria-pressed': String(x.hora === estado.horaEscolhida),
+            'aria-label': x.livre ? `${x.hora}` : `${x.hora} indisponível`,
+            onclick: (e) => {
+              estado.horaEscolhida = x.hora;
+              areaHorarios.querySelectorAll('.horario').forEach(b => b.setAttribute('aria-pressed', 'false'));
+              e.currentTarget.setAttribute('aria-pressed', 'true');
+              atualizarBotao();
+            }
+          }, x.hora))));
+      } catch (e) {
+        preencher(areaHorarios, h('div', { class: 'vazio' }, e.message));
+      }
     }
+
+    function atualizarBotao() {
+      const total = totalServicos(estado.servicos);
+      if (estado.horaEscolhida) {
+        botao.disabled = false;
+        botao.textContent = `Pagar sinal de ${moeda(calcularSinal(total, estado.config.sinalPercentual))}`;
+      } else {
+        botao.disabled = true;
+        botao.textContent = 'Escolha um horário';
+      }
+    }
+
+    async function reservar() {
+      botao.disabled = true;
+      botao.textContent = 'Reservando…';
+      try {
+        estado.reserva = await api.criarReserva({ ...pedido(estado.diaEscolhido), horaTexto: estado.horaEscolhida });
+        irPara('pagamento');
+      } catch (e) {
+        toast(e.message, 'erro');
+        estado.horaEscolhida = null;
+        carregarHorarios();
+      }
+    }
+
+    // Na primeira vez, pula para o primeiro dia que ainda tem vaga
+    // (ex.: à noite, o dia de hoje já acabou)
+    async function escolherPrimeiroDiaComVaga() {
+      if (estado.horaEscolhida || estado.jaProcurouDia) return;
+      estado.jaProcurouDia = true;
+      for (const d of dias.filter(x => x.aberto).slice(0, 7)) {
+        try {
+          const lista = await api.listarHorariosCliente(pedido(d.iso));
+          if (lista.some(x => x.livre)) {
+            estado.diaEscolhido = d.iso;
+            faixaDias.querySelectorAll('.dia').forEach((b, i) => b.setAttribute('aria-pressed', String(dias[i].iso === d.iso)));
+            const botaoDia = faixaDias.querySelector('[aria-pressed="true"]');
+            if (botaoDia) botaoDia.scrollIntoView({ block: 'nearest', inline: 'center' });
+            return;
+          }
+        } catch { return; }
+      }
+    }
+
+    preencher(areaAgenda, h('h2', {}, 'Dia'), faixaDias, h('h2', {}, 'Horário'), areaHorarios, botao);
+    escolherPrimeiroDiaComVaga().then(carregarHorarios);
   }
 }
 
@@ -392,6 +437,7 @@ function telaConfirmado() {
             h('strong', { style: { fontSize: '22px', lineHeight: '1' } }, new Date(a.inicio).getDate())),
           h('div', {},
             h('strong', {}, a.servicos.map(s => s.nome).join(' + ')),
+            a.profissional ? h('p', { class: 'texto-pequeno', style: { color: 'var(--cor-primaria)', fontWeight: '700' } }, `com ${a.profissional.nome}`) : null,
             h('p', { class: 'texto-suave texto-pequeno' }, `${dataPorExtenso(a.inicio)} · ${hora(a.inicio)} às ${hora(a.fim)}`))
         ),
         h('div', { class: 'ingresso-divisor', style: { margin: '14px 0 8px' } }),

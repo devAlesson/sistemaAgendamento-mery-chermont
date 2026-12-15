@@ -19,7 +19,8 @@ O pagamento Pix, o código do WhatsApp, o envio de mensagens e o login são **si
 
 **Parte da cliente** (`index.html`)
 1. Escolha um ou mais serviços e toque em **Escolher horário**.
-2. Digite o WhatsApp **(91) 99999-0001** (Juliana, cliente antiga). O código aparece na tela, só na demonstração.
+2. Para manicure/pedicure, a cliente escolhe **com quem** quer fazer (Mery ou Ana).
+   Digite o WhatsApp **(91) 99999-0001** (Juliana, cliente antiga). O código aparece na tela, só na demonstração.
 3. Escolha dia e horário, veja o Pix do sinal e toque em **Simular pagamento**.
 4. Tela "Agendado!", com endereço, rota e botão para salvar na agenda do celular.
 
@@ -27,8 +28,14 @@ Outros testes:
 - **Cliente nova:** qualquer número, ex.: (91) 98888-7777. Ela passa pelo cadastro.
 - **Cliente com restrição:** (91) 99999-0008. Ela vê todos os horários indisponíveis, como se a agenda estivesse lotada.
 
-**Painel da dona** (`painel/login.html` · senha da demonstração: `mery2026`)
+**Painel** (`painel/login.html`) — cada pessoa entra com o próprio usuário:
+- `mery` / `mery2026`: dona, acesso total.
+- `ana` / `ana2026`: profissional (fictícia), vê e finaliza **só a agenda dela**.
 - **Agenda:** o agendamento que você acabou de fazer aparece aqui. Toque nele para ver o **quanto falta pagar**.
+- **Encaixe:** coloca a cliente no horário que quiser, **sem sinal**; ela paga tudo no fechamento. Se bater com outro horário, o sistema avisa e pergunta.
+- **Profissionais:** cada uma com foto, serviços que faz, dias, horários e intervalo, e login próprio.
+- **Foto de perfil:** toque na sua foto no topo do menu para trocar.
+- **Serviços:** dá para colocar uma foto pequena em cada um.
 - **Link de agendamento:** copiar o link, mandar direto no WhatsApp e mensagem pronta editável para divulgar.
   Também tem um atalho "Copiar link" no topo da Agenda.
 - Clientes, serviços, portfólio (dá para enviar foto), loja, mensagens, financeiro, restrições e configurações.

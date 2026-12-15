@@ -30,7 +30,7 @@
 .btn-perigo:hover { background: var(--status-cancelado-fundo); }
 .btn-grande { min-height: 54px; font-size: 16px; font-weight: 800; border-radius: 18px; }
 .btn-bloco { width: 100%; }
-.btn[disabled], .btn[aria-disabled="true"] { background: #EFE2DC; color: var(--cor-texto-suave); cursor: not-allowed; border-color: transparent; }
+.btn[disabled], .btn[aria-disabled="true"] { background: #F3E3E8; color: var(--cor-texto-suave); cursor: not-allowed; border-color: transparent; }
 .btn-icone { width: var(--altura-toque); padding: 0; border-radius: 14px; }
 
 /* ---------- Cards ---------- */
@@ -48,10 +48,10 @@
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 12px; font-weight: 700;
   padding: 4px 9px; border-radius: 8px;
-  background: #F6ECE8; color: #6B4A55;
+  background: #F8EDF0; color: #6B4A55;
   white-space: nowrap;
 }
-.chip-preco { background: var(--cor-primaria-suave); color: #8A4330; font-weight: 800; }
+.chip-preco { background: var(--cor-primaria-suave); color: #96435B; font-weight: 800; }
 .status-confirmado { background: var(--status-confirmado-fundo); color: var(--status-confirmado-texto); }
 .status-pendente { background: var(--status-pendente-fundo); color: var(--status-pendente-texto); }
 .status-cancelado, .status-faltou, .status-expirado { background: var(--status-cancelado-fundo); color: var(--status-cancelado-texto); }
@@ -86,7 +86,7 @@
 .campo textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
 .campo input:focus, .campo select:focus, .campo textarea:focus, .entrada:focus {
   outline: none; border-color: var(--cor-primaria);
-  box-shadow: 0 0 0 3px rgba(169, 87, 63, 0.15);
+  box-shadow: 0 0 0 3px rgba(179, 84, 111, 0.15);
 }
 .campo.com-erro input, .campo.com-erro select, .campo.com-erro textarea { border-color: #C0473D; }
 .erro-campo { font-size: 12px; font-weight: 600; color: #A33A31; }
@@ -97,7 +97,7 @@
 /* ---------- Abas (seletor segmentado) ---------- */
 .abas {
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px;
-  background: #F1E3DD; border-radius: var(--raio-m); padding: 4px;
+  background: #F6E6EB; border-radius: var(--raio-m); padding: 4px;
 }
 .abas button {
   min-height: 40px; border: none; border-radius: 12px;
@@ -126,7 +126,7 @@
 /* ---------- Aviso (info / atenção) ---------- */
 .aviso { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--raio-g); font-size: 13px; line-height: 1.5; }
 .aviso svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; }
-.aviso-info { background: var(--cor-primaria-suave); color: #5E3C32; }
+.aviso-info { background: var(--cor-primaria-suave); color: #6A2E40; }
 .aviso-atencao { background: var(--status-pendente-fundo); color: #5A3E0E; }
 .aviso-sucesso { background: var(--status-confirmado-fundo); color: var(--status-confirmado-texto); }
 
@@ -187,3 +187,22 @@
   font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 9px;
   background: rgba(255, 255, 255, 0.95); color: var(--cor-texto);
 }
+
+/* ---------- Foto de perfil (profissionais) ---------- */
+.avatar-pessoa {
+  border-radius: 50%; overflow: hidden; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--cor-blush); color: #8A3E56; font-weight: 800;
+  border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px var(--cor-borda);
+}
+.avatar-pessoa img { width: 100%; height: 100%; object-fit: cover; }
+.chip-pessoa { gap: 6px; padding: 3px 9px 3px 3px; border-radius: 20px; }
+.chip-pessoa .avatar-pessoa { border-width: 1px; box-shadow: none; }
+
+/* ---------- Foto pequena do serviço ---------- */
+.miniatura-servico {
+  width: 56px; height: 56px; border-radius: 16px; overflow: hidden; flex-shrink: 0;
+  background: var(--cor-blush); box-shadow: 0 0 0 1px rgba(59, 31, 43, 0.06);
+}
+.miniatura-servico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.miniatura-grande { width: 72px; height: 72px; border-radius: 18px; }

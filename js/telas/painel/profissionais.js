@@ -1,0 +1,108 @@
+// ==========================================================
+// TELA: PROFISSIONAIS (só a dona)
+// Cadastra quem atende, quais serviços cada uma faz, os horários
+// (com intervalo) e o login de acesso à própria agenda.
+// ==========================================================
+import * as api from '../../api/index.js';
+import { h, preencher, icone, toast, abrirModal, campo, mostrarErroCampo } from '../../utils/dom.js';
+import { validarImagem, TIPOS_IMAGEM } from '../../utils/validacao.js';
+import { reduzirImagem } from '../../utils/imagem.js';
+import { montarPainel, tratarErro, avatar, editorHorarios } from './layout.js';
+
+const { conteudo, acoes } = await montarPainel({ pagina: 'profissionais', titulo: 'Profissionais' });
+acoes.append(h('button', { type: 'button', class: 'btn btn-primario', onclick: () => modalProfissional() }, icone('mais'), 'Nova profissional'));
+
+const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const area = h('div', { class: 'grade-cards' });
+conteudo.append(
+  h('div', { class: 'aviso aviso-info' }, icone('info'),
+    h('span', {}, 'Cada profissional tem a própria agenda e entra no painel com o próprio usuário. Ela vê e finaliza só os atendimentos dela. Só você tem acesso ao resto do sistema.')),
+  area);
+
+let servicos = [];
+carregar();
+
+async function carregar() {
+  try {
+    const [lista, servs] = await Promise.all([api.listarProfissionais({ incluirInativas: true }), api.listarServicos({ incluirInativos: true })]);
+    servicos = servs;
+    preencher(area, lista.map(cartao));
+  } catch (e) { tratarErro(e); }
+}
+
+function cartao(p) {
+  const dias = Object.entries(p.horarios).filter(([, x]) => x).map(([d]) => DIAS_CURTOS[d]).join(', ');
+  return h('div', { class: 'card', style: { display: 'flex', flexDirection: 'column', gap: '12px', opacity: p.ativo ? '1' : '0.55' } },
+    h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } },
+      avatar(p, 56),
+      h('div', { style: { flex: '1', minWidth: '0' } },
+        h('strong', {}, p.nome),
+        h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' } },
+          h('span', { class: p.papel === 'dona' ? 'chip chip-preco' : 'chip' }, p.papel === 'dona' ? 'Dona · acesso total' : 'Só a própria agenda'),
+          p.ativo ? null : h('span', { class: 'chip status-cancelado' }, 'Desativada')))),
+    h('div', { class: 'linha-info' }, h('span', {}, 'Usuário'), h('span', {}, p.usuario)),
+    h('div', { class: 'linha-info' }, h('span', {}, 'Atende'), h('span', {}, dias || '—')),
+    h('div', {},
+      h('span', { class: 'rotulo' }, 'Serviços'),
+      h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' } },
+        servicos.filter(s => p.servicoIds.includes(s.id)).map(s => h('span', { class: 'chip' }, s.nome)))),
+    h('div', { style: { display: 'flex', gap: '8px', marginTop: 'auto' } },
+      h('button', { type: 'button', class: 'btn btn-secundario', onclick: () => modalProfissional(p) }, icone('lapis'), 'Editar'),
+      p.papel === 'dona' ? null : h('button', { type: 'button', class: 'btn btn-fantasma', onclick: async () => {
+        try { const ativa = await api.alternarProfissional(p.id); toast(ativa ? 'Profissional reativada.' : 'Acesso desativado. Ela some da página da cliente.'); carregar(); } catch (e) { tratarErro(e); }
+      } }, p.ativo ? 'Desativar' : 'Reativar'))
+  );
+}
+
+function modalProfissional(p = null) {
+  let foto; // undefined = não mexe
+  const previa = h('div', { style: { display: 'flex', alignItems: 'center', gap: '14px' } });
+  const desenharPrevia = (f) => preencher(previa, avatar({ nome: p?.nome || '?', foto: f }, 72),
+    h('span', { class: 'texto-suave texto-pequeno' }, 'Foto de perfil: aparece para a cliente escolher a profissional.'));
+  desenharPrevia(p?.foto || null);
+  const fFoto = h('div', { class: 'campo' },
+    h('label', { for: 'pf-foto' }, 'Foto'),
+    h('input', { type: 'file', id: 'pf-foto', accept: TIPOS_IMAGEM.join(','), onchange: async (e) => {
+      const erro = validarImagem(e.target.files[0]);
+      if (erro) return mostrarErroCampo(fFoto, erro);
+      try { foto = await reduzirImagem(e.target.files[0], 400, 0.85); desenharPrevia(foto); } catch (err) { mostrarErroCampo(fFoto, err.message); }
+    } }));
+
+  const fNome = campo({ id: 'pf-nome', rotulo: 'Nome', valor: p?.nome || '', atributos: { maxlength: 80 } });
+  const fUsuario = campo({ id: 'pf-usuario', rotulo: 'Usuário para entrar', valor: p?.usuario || '',
+    atributos: { maxlength: 20, autocapitalize: 'none', spellcheck: 'false', placeholder: 'ex.: ana' } });
+  const fSenha = campo({ id: 'pf-senha', rotulo: p ? 'Nova senha (deixe vazio para manter)' : 'Senha', tipo: 'password',
+    atributos: { autocomplete: 'new-password', minlength: 6 }, dica: 'Mínimo de 6 caracteres. Combine a senha pessoalmente, nunca por print.' });
+
+  const marcados = new Set(p?.servicoIds || []);
+  const listaServicos = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+    servicos.filter(s => s.ativo || marcados.has(s.id)).map(s => h('label', { class: 'linha-check', for: 'pf-s-' + s.id },
+      h('input', { type: 'checkbox', id: 'pf-s-' + s.id, checked: marcados.has(s.id),
+        onchange: (e) => { e.target.checked ? marcados.add(s.id) : marcados.delete(s.id); } }),
+      h('span', {}, s.nome))));
+
+  const horarios = editorHorarios(p?.horarios || {});
+
+  abrirModal({
+    titulo: p ? `Editar ${p.nome}` : 'Nova profissional',
+    conteudo: h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
+      previa, fFoto, fNome, h('div', { class: 'grade-campos' }, fUsuario, fSenha),
+      h('h3', {}, 'Serviços que ela faz'),
+      h('p', { class: 'texto-suave texto-pequeno', style: { marginTop: '-8px' } }, 'Na página, a cliente só vê essa profissional nos serviços marcados.'),
+      listaServicos,
+      h('h3', {}, 'Dias e horários'),
+      horarios.el),
+    acoes: [
+      { texto: 'Cancelar' },
+      { texto: 'Salvar', classe: 'btn-primario', aoClicar: async () => {
+        try {
+          await api.salvarProfissional({
+            id: p?.id, nome: fNome.querySelector('input').value, usuario: fUsuario.querySelector('input').value,
+            senha: fSenha.querySelector('input').value, servicoIds: [...marcados], horarios: horarios.valor(), foto
+          });
+          toast('Profissional salva.', 'sucesso'); carregar();
+        } catch (e) { tratarErro(e); return false; }
+      } }
+    ]
+  });
+}

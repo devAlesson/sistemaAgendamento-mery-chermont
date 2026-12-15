@@ -8,7 +8,7 @@ import { h, preencher, icone, toast, abrirModal, campo, confirmar } from '../../
 import { telefone, dataCompleta } from '../../utils/formato.js';
 import { montarPainel, tratarErro } from './layout.js';
 
-const { conteudo, acoes } = montarPainel({ pagina: 'restricoes', titulo: 'Restrições' });
+const { conteudo, acoes } = await montarPainel({ pagina: 'restricoes', titulo: 'Restrições' });
 acoes.append(h('button', { type: 'button', class: 'btn btn-primario', onclick: modalAdicionar }, icone('mais'), 'Adicionar restrição'));
 
 const areaLista = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } });

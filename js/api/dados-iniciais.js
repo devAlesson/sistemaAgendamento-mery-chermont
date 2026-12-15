@@ -10,7 +10,7 @@
 import { isoDia, juntarDiaHora } from '../utils/formato.js';
 import { calcularSinal, totalServicos, duracaoServicos } from '../regras/pagamento.js';
 
-export const VERSAO_DADOS = 3;
+export const VERSAO_DADOS = 4;
 
 export function gerarDadosIniciais(agora = new Date()) {
   const config = {
@@ -25,17 +25,8 @@ export function gerarDadosIniciais(agora = new Date()) {
       referencia: 'Loja com porta de vidro e bandeira preta na frente.', // [REAL]
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Miritizal+Muan%C3%A1+PA' // [AJUSTAR] trocar pelo link exato
     },
-    // 0 = domingo ... 6 = sábado. null = fechado. [AJUSTAR COM A MERY]
-    horarios: {
-      0: null,
-      1: { abre: '08:00', fecha: '19:00' },
-      2: { abre: '08:00', fecha: '19:00' },
-      3: { abre: '08:00', fecha: '19:00' },
-      4: { abre: '08:00', fecha: '19:00' },
-      5: { abre: '08:00', fecha: '19:00' },
-      6: { abre: '08:00', fecha: '15:00' }
-    },
-    folgas: [],                       // dias específicos fechados: ['2026-12-25']
+    // Os horários agora ficam em cada profissional (lá embaixo).
+    folgas: [],                       // dias em que o STUDIO inteiro fecha: ['2026-12-25']
     sinalPercentual: 30,              // [REAL]
     toleranciaMinutos: 10,            // [REAL]
     prazoPagamentoMinutos: 30,        // tempo para pagar o Pix antes de liberar o horário
@@ -66,6 +57,40 @@ export function gerarDadosIniciais(agora = new Date()) {
       duracaoMinutos: 60, preco: 35, ativo: true,
       descricao: 'Cuidado completo dos pés com esmaltação tradicional.',
       inclui: ['Cutilagem', 'Lixamento', 'Esmaltação'] }
+  ];
+
+  // ---------- Profissionais ----------
+  // A dona tem acesso total ao painel. As outras profissionais só veem a própria agenda.
+  // SIMULADO: a senha fica aqui só na demonstração. No sistema real, o servidor
+  // guarda apenas o HASH da senha (bcrypt/argon2), nunca a senha em si.
+  const expediente = (abre, fecha, intervalo = null) => ({ abre, fecha, intervalo });
+  const profissionais = [
+    {
+      id: 'p1', nome: 'Mery Chermont', papel: 'dona', usuario: 'mery', senhaDemo: 'mery2026', foto: null, ativo: true,
+      servicoIds: servicos.map(s => s.id), // a dona faz todos
+      // 0 = domingo ... 6 = sábado. null = não atende. [AJUSTAR COM A MERY]
+      horarios: {
+        0: null,
+        1: expediente('08:00', '19:00', { inicio: '12:00', fim: '13:00' }),
+        2: expediente('08:00', '19:00', { inicio: '12:00', fim: '13:00' }),
+        3: expediente('08:00', '19:00', { inicio: '12:00', fim: '13:00' }),
+        4: expediente('08:00', '19:00', { inicio: '12:00', fim: '13:00' }),
+        5: expediente('08:00', '19:00', { inicio: '12:00', fim: '13:00' }),
+        6: expediente('08:00', '15:00')
+      }
+    },
+    {
+      id: 'p2', nome: 'Ana Beatriz', papel: 'profissional', usuario: 'ana', senhaDemo: 'ana2026', foto: null, ativo: true, // FICTÍCIA
+      servicoIds: ['srv4', 'srv5'], // faz só manicure e pedicure
+      horarios: {
+        0: null, 1: null,
+        2: expediente('08:00', '17:00', { inicio: '12:00', fim: '13:00' }),
+        3: expediente('08:00', '17:00', { inicio: '12:00', fim: '13:00' }),
+        4: expediente('08:00', '17:00', { inicio: '12:00', fim: '13:00' }),
+        5: expediente('08:00', '17:00', { inicio: '12:00', fim: '13:00' }),
+        6: expediente('08:00', '15:00')
+      }
+    }
   ];
 
   const nomes = [
@@ -107,8 +132,10 @@ export function gerarDadosIniciais(agora = new Date()) {
     const criadoEm = new Date(inicio.getTime() - 3 * 86400000).toISOString();
     if (status !== 'pendente') pagamentos.push({ tipo: 'sinal', valor: sinal, metodo: 'pix', em: criadoEm });
     if (status === 'concluido') pagamentos.push({ tipo: 'restante', valor: Math.round((total - sinal) * 100) / 100, metodo: ['pix', 'dinheiro', 'cartao'][seq % 3], em: fim.toISOString() });
+    // Manicure/pedicure vão para a Ana; o resto fica com a Mery
+    const profissionalId = servicoIds.every(id => ['srv4', 'srv5'].includes(id)) ? 'p2' : 'p1';
     agendamentos.push({
-      id: 'ag' + (seq++), clienteId: clientes[clienteIdx].id, servicoIds,
+      id: 'ag' + (seq++), clienteId: clientes[clienteIdx].id, servicoIds, profissionalId,
       inicio: inicio.toISOString(), fim: fim.toISOString(),
       total, sinal, status, pagamentos, criadoEm,
       pixExpiraEm: status === 'pendente' ? new Date(agora.getTime() + 20 * 60000).toISOString() : null,
@@ -129,7 +156,7 @@ export function gerarDadosIniciais(agora = new Date()) {
 
   const bloqueioDia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 2);
   const bloqueios = [{
-    id: 'blq1', motivo: 'Compromisso pessoal',
+    id: 'blq1', profissionalId: 'p1', motivo: 'Compromisso pessoal',
     inicio: juntarDiaHora(isoDia(bloqueioDia), '13:00').toISOString(),
     fim: juntarDiaHora(isoDia(bloqueioDia), '15:00').toISOString()
   }];
@@ -154,7 +181,7 @@ export function gerarDadosIniciais(agora = new Date()) {
   ];
 
   const modelos = {
-    confirmacao: 'Oi, {nome}! Seu horário está confirmado: {servico}, {data} às {hora}. No dia, falta pagar {restante}. Endereço: {endereco} — {mapa}. Até lá!',
+    confirmacao: 'Oi, {nome}! Seu horário está confirmado: {servico} com {profissional}, {data} às {hora}. No dia, falta pagar {restante}. Endereço: {endereco} — {mapa}. Até lá!',
     lembrete: 'Oi, {nome}! Passando para lembrar do seu horário amanhã, {data} às {hora}. Temos tolerância de 10 minutos. Como chegar: {mapa}',
     aniversario: 'Feliz aniversário, {nome}! Para comemorar, você ganha 15% de desconto em qualquer serviço este mês. É só agendar pelo link.',
     retorno: 'Oi, {nome}! Já faz um tempinho desde a sua última visita. Que tal deixar as unhas lindas de novo? Agende pelo link.'
@@ -162,7 +189,7 @@ export function gerarDadosIniciais(agora = new Date()) {
 
   return {
     versao: VERSAO_DADOS,
-    config, servicos, clientes, agendamentos, bloqueios, portfolio, produtos,
+    config, servicos, profissionais, clientes, agendamentos, bloqueios, portfolio, produtos,
     modelos, mensagensEnviadas: [], codigosVerificacao: {}, tentativasEnvio: {}
   };
 }

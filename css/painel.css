@@ -78,7 +78,7 @@
 .item-barra { width: 3px; border-radius: 3px; background: var(--cor-borda); flex-shrink: 0; }
 .item-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .item-corpo .topo { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.item-bloqueio { background: repeating-linear-gradient(-45deg, #F6EEEA, #F6EEEA 8px, #FBF5F2 8px, #FBF5F2 16px); box-shadow: none; border: 1.5px dashed var(--cor-borda); }
+.item-bloqueio { background: repeating-linear-gradient(-45deg, #F6EEEA, #F6EEEA 8px, #FCF6F7 8px, #FCF6F7 16px); box-shadow: none; border: 1.5px dashed var(--cor-borda); }
 
 /* ---------- Tabelas simples ---------- */
 .tabela-caixa { overflow-x: auto; background: var(--cor-superficie); border-radius: 18px; box-shadow: var(--sombra-leve); }
@@ -127,8 +127,8 @@
 .cartao-link { display: flex; flex-direction: column; gap: 14px; }
 .cartao-link-topo { display: flex; gap: 12px; align-items: center; }
 .caixa-url {
-  background: var(--cor-primaria-suave); border: 1.5px dashed #D8B6A9; border-radius: 14px;
-  padding: 14px 16px; font-weight: 700; font-size: 15px; color: #6B3A2C;
+  background: var(--cor-primaria-suave); border: 1.5px dashed #E2B3C1; border-radius: 14px;
+  padding: 14px 16px; font-weight: 700; font-size: 15px; color: #7A3149;
   word-break: break-all; user-select: all;
 }
 .botoes-link { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -157,3 +157,23 @@
   .painel-conteudo { padding: 22px 22px 40px; }
   .painel-cabecalho h1 { font-size: 24px; }
 }
+
+/* ---------- Perfil no menu (foto de quem entrou) ---------- */
+.menu-perfil {
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  background: none; border: none; cursor: pointer;
+  padding: 4px 8px 18px; border-radius: 14px; width: 100%;
+}
+.menu-perfil:hover .avatar-pessoa { box-shadow: 0 0 0 2px var(--cor-primaria); }
+.menu-perfil strong { display: block; font-size: 15px; }
+.menu-perfil small { font-size: 10px; letter-spacing: 1.4px; color: var(--cor-texto-suave); }
+
+.pilula-pessoa { display: inline-flex; align-items: center; gap: 8px; padding-left: 6px; }
+
+/* ---------- Editor de horários (profissionais) ---------- */
+.editor-horarios { display: flex; flex-direction: column; gap: 8px; }
+.linha-horario { border: 1.5px solid var(--cor-borda-suave); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.linha-horario-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.linha-horario-campos small { display: block; font-size: 12px; font-weight: 700; color: var(--cor-texto-suave); margin-bottom: 4px; }
+.par-horas { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
+.par-horas span { font-size: 12px; color: var(--cor-texto-suave); }

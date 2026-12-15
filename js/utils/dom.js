@@ -129,14 +129,22 @@ export function toast(mensagem, tipo = 'normal', duracaoMs = 3200) {
  * acoes: [{ texto, classe, aoClicar }] — se aoClicar devolver false, o modal não fecha.
  * Devolve uma função para fechar.
  */
-export function abrirModal({ titulo, conteudo, acoes = [] }) {
+export function abrirModal({ titulo, conteudo, acoes = [], aoFechar }) {
   const anterior = document.activeElement;
+  let fechado = false;
   const fechar = () => {
+    if (fechado) return;
+    fechado = true;
     fundo.remove();
+    if (aoFechar) aoFechar();
     document.removeEventListener('keydown', aoTeclar);
     if (anterior && anterior.focus) anterior.focus();
   };
-  const aoTeclar = (e) => { if (e.key === 'Escape') fechar(); };
+  // Esc fecha só a janela que está por cima
+  const aoTeclar = (e) => {
+    const todas = document.querySelectorAll('.modal-fundo');
+    if (e.key === 'Escape' && todas[todas.length - 1] === fundo) fechar();
+  };
 
   const idTitulo = 'modal-titulo-' + Math.random().toString(36).slice(2, 8);
   const caixa = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': idTitulo },
@@ -167,20 +175,17 @@ export function abrirModal({ titulo, conteudo, acoes = [] }) {
 /** Pergunta de confirmação. Devolve uma Promise com true/false. */
 export function confirmar(titulo, mensagem, textoConfirmar = 'Confirmar', perigo = false) {
   return new Promise((resolver) => {
-    let respondeu = false;
+    let resposta = false;
     abrirModal({
       titulo,
       conteudo: h('p', { class: 'texto-suave' }, mensagem),
       acoes: [
-        { texto: 'Cancelar', classe: 'btn-secundario', aoClicar: () => { respondeu = true; resolver(false); } },
-        { texto: textoConfirmar, classe: perigo ? 'btn-perigo' : 'btn-primario', aoClicar: () => { respondeu = true; resolver(true); } }
-      ]
+        { texto: 'Cancelar', classe: 'btn-secundario', aoClicar: () => { resposta = false; } },
+        { texto: textoConfirmar, classe: perigo ? 'btn-perigo' : 'btn-primario', aoClicar: () => { resposta = true; } }
+      ],
+      // Fechar pelo X, pelo Esc ou clicando fora conta como "não"
+      aoFechar: () => resolver(resposta)
     });
-    // Se fechar pelo X ou pelo Esc, conta como "não"
-    const observador = new MutationObserver(() => {
-      if (!document.querySelector('.modal-fundo')) { observador.disconnect(); if (!respondeu) resolver(false); }
-    });
-    observador.observe(document.body, { childList: true });
   });
 }
 
@@ -222,4 +227,13 @@ export function campo({ id, rotulo, tipo = 'text', valor = '', dica, atributos =
     entrada,
     dica ? h('span', { class: 'dica' }, dica) : null
   );
+}
+
+/** Foto redonda de uma pessoa (ou as iniciais, se ainda não tiver foto) */
+export function avatarPessoa(pessoa, tamanho = 44) {
+  const nome = String(pessoa?.nome || '?').trim();
+  const iniciais = nome.split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+  const estilo = { width: tamanho + 'px', height: tamanho + 'px', fontSize: Math.round(tamanho * 0.36) + 'px' };
+  return h('span', { class: 'avatar-pessoa', style: estilo },
+    pessoa?.foto ? h('img', { src: pessoa.foto, alt: '' }) : iniciais);
 }
