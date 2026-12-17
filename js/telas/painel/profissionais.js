@@ -8,6 +8,7 @@ import { h, preencher, icone, toast, abrirModal, campo, mostrarErroCampo } from 
 import { validarImagem, TIPOS_IMAGEM } from '../../utils/validacao.js';
 import { reduzirImagem } from '../../utils/imagem.js';
 import { montarPainel, tratarErro, avatar, editorHorarios } from './layout.js';
+import { moeda } from '../../utils/formato.js';
 
 const { conteudo, acoes } = await montarPainel({ pagina: 'profissionais', titulo: 'Profissionais' });
 acoes.append(h('button', { type: 'button', class: 'btn btn-primario', onclick: () => modalProfissional() }, icone('mais'), 'Nova profissional'));
@@ -45,7 +46,7 @@ function cartao(p) {
     h('div', {},
       h('span', { class: 'rotulo' }, 'Serviços'),
       h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' } },
-        servicos.filter(s => p.servicoIds.includes(s.id)).map(s => h('span', { class: 'chip' }, s.nome)))),
+        servicos.filter(s => p.servicoIds.includes(s.id)).map(s => h('span', { class: 'chip' }, `${s.nome} · ${moeda(p.precos?.[s.id] ?? s.preco)}`)))),
     h('div', { style: { display: 'flex', gap: '8px', marginTop: 'auto' } },
       h('button', { type: 'button', class: 'btn btn-secundario', onclick: () => modalProfissional(p) }, icone('lapis'), 'Editar'),
       p.papel === 'dona' ? null : h('button', { type: 'button', class: 'btn btn-fantasma', onclick: async () => {
@@ -75,11 +76,21 @@ function modalProfissional(p = null) {
     atributos: { autocomplete: 'new-password', minlength: 6 }, dica: 'Mínimo de 6 caracteres. Combine a senha pessoalmente, nunca por print.' });
 
   const marcados = new Set(p?.servicoIds || []);
+  const precos = { ...(p?.precos || {}) };
+  // Cada serviço marcado ganha um campo de preço: vazio = usa o preço padrão do serviço
   const listaServicos = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
-    servicos.filter(s => s.ativo || marcados.has(s.id)).map(s => h('label', { class: 'linha-check', for: 'pf-s-' + s.id },
-      h('input', { type: 'checkbox', id: 'pf-s-' + s.id, checked: marcados.has(s.id),
-        onchange: (e) => { e.target.checked ? marcados.add(s.id) : marcados.delete(s.id); } }),
-      h('span', {}, s.nome))));
+    servicos.filter(s => s.ativo || marcados.has(s.id)).map(s => {
+      const preco = h('input', { type: 'number', class: 'entrada', step: '0.01', min: '0', inputmode: 'decimal',
+        placeholder: `${moeda(s.preco)} (padrão)`, 'aria-label': `Preço de ${s.nome} com essa profissional`, hidden: !marcados.has(s.id),
+        oninput: (e) => { precos[s.id] = e.target.value; } });
+      preco.value = precos[s.id] ?? '';
+      return h('div', { class: 'linha-servico-preco' },
+        h('label', { class: 'linha-check', for: 'pf-s-' + s.id },
+          h('input', { type: 'checkbox', id: 'pf-s-' + s.id, checked: marcados.has(s.id),
+            onchange: (e) => { e.target.checked ? marcados.add(s.id) : marcados.delete(s.id); preco.hidden = !e.target.checked; } }),
+          h('span', {}, s.nome)),
+        preco);
+    }));
 
   const horarios = editorHorarios(p?.horarios || {});
 
@@ -87,8 +98,8 @@ function modalProfissional(p = null) {
     titulo: p ? `Editar ${p.nome}` : 'Nova profissional',
     conteudo: h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
       previa, fFoto, fNome, h('div', { class: 'grade-campos' }, fUsuario, fSenha),
-      h('h3', {}, 'Serviços que ela faz'),
-      h('p', { class: 'texto-suave texto-pequeno', style: { marginTop: '-8px' } }, 'Na página, a cliente só vê essa profissional nos serviços marcados.'),
+      h('h3', {}, 'Serviços e preços dela'),
+      h('p', { class: 'texto-suave texto-pequeno', style: { marginTop: '-8px' } }, 'Marque o que ela faz. Se o preço dela for diferente, digite ao lado; vazio usa o preço padrão do serviço.'),
       listaServicos,
       h('h3', {}, 'Dias e horários'),
       horarios.el),
@@ -98,7 +109,7 @@ function modalProfissional(p = null) {
         try {
           await api.salvarProfissional({
             id: p?.id, nome: fNome.querySelector('input').value, usuario: fUsuario.querySelector('input').value,
-            senha: fSenha.querySelector('input').value, servicoIds: [...marcados], horarios: horarios.valor(), foto
+            senha: fSenha.querySelector('input').value, servicoIds: [...marcados], precos, horarios: horarios.valor(), foto
           });
           toast('Profissional salva.', 'sucesso'); carregar();
         } catch (e) { tratarErro(e); return false; }

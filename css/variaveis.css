@@ -4,30 +4,30 @@
    ========================================================== */
 :root {
   /* Cores da marca */
-  --cor-primaria: #B3546F;        /* rosa queimado: botões e destaques (texto branco legível) */
-  --cor-primaria-hover: #96435B;
-  --cor-primaria-suave: #FBE6EC;  /* rosinha claro: fundo de destaques leves */
-  --cor-rosa-detalhe: #C76B86;    /* rosa do pedido da Mery: detalhes e ícones */
-  --cor-blush: #F6D9E1;           /* rosa bem clarinho */
+  --cor-primaria: #9E5A68;        /* rosa veneziano (foto da tinta): botões e destaques (texto branco legível) */
+  --cor-primaria-hover: #844755;
+  --cor-primaria-suave: #F6E9EC;  /* rosinha claro: fundo de destaques leves */
+  --cor-rosa-detalhe: #B07A84;    /* rosa do pedido da Mery: detalhes e ícones */
+  --cor-blush: #EFD9DE;           /* rosa bem clarinho */
 
   /* Neutros */
-  --cor-fundo: #FCF6F7;
+  --cor-fundo: #FBF6F6;
   --cor-superficie: #FFFFFF;
   --cor-texto: #3B1F2B;           /* ameixa escuro: texto principal */
   --cor-texto-suave: #7A5A63;     /* textos de apoio */
-  --cor-borda: #EFD9DF;
+  --cor-borda: #EAD8DC;
   --cor-borda-suave: #F5E7EB;
   --cor-escura: #3B1F2B;
 
   /* Cores de apoio (categorias) */
-  --rosa-fundo: #FBE3EA;   --rosa-texto: #B3546F;
+  --rosa-fundo: #FBE3EA;   --rosa-texto: #9E5A68;
   --lilas-fundo: #EDE3F6;  --lilas-texto: #6A4A9C;
   --pessego-fundo: #FFEBD6; --pessego-texto: #A35A12;
   --menta-fundo: #E2F2EA;  --menta-texto: #24603F;
 
   /* Status (sempre usados com texto/ícone junto, nunca só a cor) */
   --status-confirmado-fundo: #E2F2EA; --status-confirmado-texto: #24603F;
-  --status-pendente-fundo: #FFF1D6;   --status-pendente-texto: #6E4A10;
+  --status-pendente-fundo: #FDE7E7;   --status-pendente-texto: #A3242C; /* vermelho: aguardando sinal / pendente */
   --status-cancelado-fundo: #F8E1DE;  --status-cancelado-texto: #8A2F28;
   --status-concluido-fundo: #EEEBEC;  --status-concluido-texto: #4F4649;
 
@@ -40,6 +40,6 @@
   --raio-g: 22px;
   --sombra-leve: 0 4px 14px rgba(59, 31, 43, 0.06);
   --sombra-media: 0 10px 30px rgba(59, 31, 43, 0.10);
-  --sombra-destaque: 0 8px 20px rgba(179, 84, 111, 0.16);
+  --sombra-destaque: 0 8px 20px rgba(158, 90, 104, 0.16);
   --altura-toque: 44px;   /* tamanho mínimo confortável para o dedo */
 }

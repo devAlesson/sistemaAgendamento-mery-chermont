@@ -5,8 +5,35 @@
 // ==========================================================
 import { centavos } from '../utils/formato.js';
 
-export function totalServicos(servicos) {
-  return centavos(servicos.reduce((soma, s) => soma + Number(s.preco), 0));
+/**
+ * Preço de um serviço com uma profissional.
+ * Cada profissional pode ter o próprio preço; se não tiver, vale o preço do serviço.
+ */
+export function precoServico(servico, profissional = null) {
+  const proprio = profissional?.precos?.[servico.id];
+  return centavos(proprio !== undefined && proprio !== null && proprio !== '' ? proprio : servico.preco);
+}
+
+export function totalServicos(servicos, profissional = null) {
+  return centavos(servicos.reduce((soma, s) => soma + precoServico(s, profissional), 0));
+}
+
+/** Menor preço de um serviço entre as profissionais que fazem (para "a partir de") */
+export function menorPreco(servico, profissionais) {
+  const quem = profissionais.filter(p => p.servicoIds.includes(servico.id));
+  if (!quem.length) return centavos(servico.preco);
+  return Math.min(...quem.map(p => precoServico(servico, p)));
+}
+
+/** Os preços variam conforme a profissional? */
+export function precoVaria(servico, profissionais) {
+  const precos = new Set(profissionais.filter(p => p.servicoIds.includes(servico.id)).map(p => precoServico(servico, p)));
+  return precos.size > 1;
+}
+
+/** Soma dos adicionais lançados no fechamento (unha quebrada, reparo...) */
+export function totalAdicionais(agendamento) {
+  return centavos((agendamento.adicionais || []).reduce((soma, x) => soma + x.valor, 0));
 }
 
 export function duracaoServicos(servicos) {

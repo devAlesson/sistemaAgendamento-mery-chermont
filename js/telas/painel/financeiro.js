@@ -37,10 +37,13 @@ async function carregar() {
     const totalMetodos = Math.max(0.01, r.porMetodo.pix + r.porMetodo.dinheiro + r.porMetodo.cartao);
     preencher(area,
       h('div', { class: 'numeros' },
-        numero('Recebido', moeda(r.recebido), 'sinais + pagamentos no período'),
+        numero('Recebido', moeda(r.recebido), `serviços ${moeda(r.recebidoServicos)} · loja ${moeda(r.recebidoLoja)}`),
         numero('Atendimentos', r.atendimentos, `ticket médio ${moeda(r.ticketMedio)}`),
+        numero('Vendas da loja', moeda(r.loja.valor), `${r.loja.vendas} venda${r.loja.vendas === 1 ? '' : 's'} · ${r.loja.itens} produto${r.loja.itens === 1 ? '' : 's'}`),
         numero('A receber', moeda(r.aReceber), 'restante dos confirmados'),
         numero('Faltas', r.faltas, `sinais retidos: ${moeda(r.sinaisRetidos)}`)),
+      r.pendente.quantidade ? h('a', { class: 'aviso aviso-atencao', href: 'pendencias.html', style: { fontWeight: '600' } }, icone('dinheiro'),
+        h('span', {}, `${moeda(r.pendente.valor)} em aberto com clientes (${r.pendente.quantidade} pendência${r.pendente.quantidade > 1 ? 's' : ''}). Ver pendências →`)) : null,
       r.porProfissional.length > 1 ? h('div', { class: 'card' },
         h('h2', { style: { marginBottom: '12px' } }, 'Por profissional'),
         h('p', { class: 'texto-suave texto-pequeno', style: { marginBottom: '8px' } }, 'Atendimentos concluídos no período e o valor dos serviços. Ajuda a calcular o repasse de cada uma.'),
@@ -57,6 +60,10 @@ async function carregar() {
           [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['cartao', 'Cartão']].map(([k, t]) => h('div', { style: { marginBottom: '12px' } },
             h('div', { class: 'linha-info', style: { padding: '0 0 4px' } }, h('span', {}, t), h('span', {}, moeda(r.porMetodo[k]))),
             h('div', { class: 'barra-progresso' }, h('span', { style: { width: `${(r.porMetodo[k] / totalMetodos) * 100}%` } })))))),
+      h('div', { class: 'card' },
+        h('h2', { style: { marginBottom: '12px' } }, 'Produtos mais vendidos'),
+        r.loja.maisVendidos.length ? r.loja.maisVendidos.map(pv => h('div', { class: 'linha-info' }, h('span', {}, pv.nome), h('span', {}, `${pv.qtd} un.`)))
+          : h('p', { class: 'texto-suave' }, 'Nenhuma venda da loja no período.')),
       h('div', { class: 'aviso aviso-info' }, icone('info'),
         h('span', {}, `Cancelados no período: ${r.cancelados}. Os valores do Pix vão direto para a conta do Mercado Pago da Mery.`))
     );

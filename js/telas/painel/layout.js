@@ -19,6 +19,7 @@ import { mostrarFaixaDemo } from '../../utils/demo.js';
 const MENU = [
   { id: 'agenda', texto: 'Agenda', href: 'index.html', icone: 'calendario', todas: true },
   { id: 'link', texto: 'Link de agendamento', href: 'link.html', icone: 'compartilhar' },
+  { id: 'pendencias', texto: 'Pendências', href: 'pendencias.html', icone: 'dinheiro', contador: true },
   { id: 'clientes', texto: 'Clientes', href: 'clientes.html', icone: 'pessoas' },
   { id: 'profissionais', texto: 'Profissionais', href: 'profissionais.html', icone: 'pessoa' },
   { id: 'servicos', texto: 'Serviços', href: 'servicos.html', icone: 'estrela' },
@@ -66,7 +67,12 @@ export async function montarPainel({ pagina, titulo, subtitulo = '' }) {
   const menu = h('nav', { class: 'menu-lateral', 'aria-label': 'Menu do painel', id: 'menu-lateral' },
     h('button', { type: 'button', class: 'btn btn-secundario btn-icone menu-fechar', 'aria-label': 'Fechar menu', onclick: () => alternarMenu(false) }, icone('x')),
     fotoMenu,
-    itens.map(m => h('a', { class: 'menu-item', href: m.href, 'aria-current': m.id === pagina ? 'page' : null }, icone(m.icone), m.texto)),
+    itens.map(m => {
+      // Número vermelho ao lado de "Pendências" quando tem alguém devendo
+      const qtd = m.contador ? api.contarPendencias() : 0;
+      return h('a', { class: 'menu-item', href: m.href, 'aria-current': m.id === pagina ? 'page' : null }, icone(m.icone), m.texto,
+        qtd ? h('span', { class: 'contador-menu', 'aria-label': `${qtd} em aberto` }, qtd) : null);
+    }),
     h('div', { class: 'menu-separador' }),
     h('a', { class: 'menu-item', href: '../index.html', target: '_blank', rel: 'noopener' }, icone('casa'), 'Ver página da cliente'),
     h('button', {

@@ -51,7 +51,7 @@
   background: #F8EDF0; color: #6B4A55;
   white-space: nowrap;
 }
-.chip-preco { background: var(--cor-primaria-suave); color: #96435B; font-weight: 800; }
+.chip-preco { background: var(--cor-primaria-suave); color: #844755; font-weight: 800; }
 .status-confirmado { background: var(--status-confirmado-fundo); color: var(--status-confirmado-texto); }
 .status-pendente { background: var(--status-pendente-fundo); color: var(--status-pendente-texto); }
 .status-cancelado, .status-faltou, .status-expirado { background: var(--status-cancelado-fundo); color: var(--status-cancelado-texto); }
@@ -86,7 +86,7 @@
 .campo textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
 .campo input:focus, .campo select:focus, .campo textarea:focus, .entrada:focus {
   outline: none; border-color: var(--cor-primaria);
-  box-shadow: 0 0 0 3px rgba(179, 84, 111, 0.15);
+  box-shadow: 0 0 0 3px rgba(158, 90, 104, 0.15);
 }
 .campo.com-erro input, .campo.com-erro select, .campo.com-erro textarea { border-color: #C0473D; }
 .erro-campo { font-size: 12px; font-weight: 600; color: #A33A31; }
@@ -127,7 +127,7 @@
 .aviso { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--raio-g); font-size: 13px; line-height: 1.5; }
 .aviso svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; }
 .aviso-info { background: var(--cor-primaria-suave); color: #6A2E40; }
-.aviso-atencao { background: var(--status-pendente-fundo); color: #5A3E0E; }
+.aviso-atencao { background: var(--status-pendente-fundo); color: var(--status-pendente-texto); border: 1px solid #F3C4C4; }
 .aviso-sucesso { background: var(--status-confirmado-fundo); color: var(--status-confirmado-texto); }
 
 /* ---------- Toast (aviso rápido no rodapé) ---------- */

@@ -78,7 +78,7 @@
 .item-barra { width: 3px; border-radius: 3px; background: var(--cor-borda); flex-shrink: 0; }
 .item-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .item-corpo .topo { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.item-bloqueio { background: repeating-linear-gradient(-45deg, #F6EEEA, #F6EEEA 8px, #FCF6F7 8px, #FCF6F7 16px); box-shadow: none; border: 1.5px dashed var(--cor-borda); }
+.item-bloqueio { background: repeating-linear-gradient(-45deg, #F6EEEA, #F6EEEA 8px, #FBF6F6 8px, #FBF6F6 16px); box-shadow: none; border: 1.5px dashed var(--cor-borda); }
 
 /* ---------- Tabelas simples ---------- */
 .tabela-caixa { overflow-x: auto; background: var(--cor-superficie); border-radius: 18px; box-shadow: var(--sombra-leve); }
@@ -176,3 +176,50 @@
 @media (max-width: 700px) {
   .painel-conteudo { padding: 18px 14px 40px; }
 }
+
+/* ---------- Menu: número vermelho de pendências ---------- */
+.contador-menu {
+  margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px;
+  background: var(--status-pendente-texto); color: #FFFFFF; font-size: 12px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* ---------- Atendimento: adicionais e pendência ---------- */
+.linha-adicional { color: var(--cor-primaria-hover); }
+.botao-mini {
+  width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--cor-borda); background: var(--cor-superficie);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--status-cancelado-texto);
+}
+.valor-pendente { color: var(--status-pendente-texto) !important; }
+
+/* ---------- Pendências ---------- */
+.total-pendente {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--status-pendente-fundo); color: var(--status-pendente-texto); border: 1px solid #F3C4C4;
+  border-radius: var(--raio-m); padding: 16px 18px; margin-bottom: 14px;
+}
+.total-pendente small { display: block; font-weight: 700; }
+.total-pendente strong { font-size: 26px; }
+.cartao-pendencia { display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--status-pendente-texto); }
+.cartao-pendencia-topo { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.cartao-pendencia-topo .valor-pendente { font-size: 20px; white-space: nowrap; }
+
+/* ---------- Loja ---------- */
+.filtros-loja { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.grade-produtos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-top: 12px; }
+.cartao-produto { display: flex; flex-direction: column; gap: 10px; }
+.foto-produto {
+  position: relative; aspect-ratio: 1 / 1; width: 100%; border-radius: 14px; overflow: hidden;
+  background: var(--cor-primaria-suave); color: var(--cor-primaria); display: flex; align-items: center; justify-content: center;
+}
+.foto-produto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-produto-etiqueta { position: absolute; top: 8px; left: 8px; }
+.contador { display: inline-flex; align-items: center; gap: 8px; }
+.linha-venda { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--cor-borda); border-radius: 12px; }
+
+/* ---------- Profissionais: preço por serviço ---------- */
+.linha-servico-preco { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; align-items: center; }
+.linha-servico-preco .entrada[hidden] { display: none; }
+@media (max-width: 480px) { .linha-servico-preco { grid-template-columns: minmax(0, 1fr) 120px; } }
+/* nomes longos de serviço nas fichas das profissionais quebram linha em vez de vazar */
+.card .chip { max-width: 100%; white-space: normal; }

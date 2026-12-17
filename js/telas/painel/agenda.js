@@ -6,6 +6,7 @@
 import * as api from '../../api/index.js';
 import { h, preencher, icone, toast, abrirModal, campo, confirmar } from '../../utils/dom.js';
 import { moeda, isoDia, diaParaData, dataPorExtenso, hora, duracao, primeiroNome, aplicarMascaraTelefone } from '../../utils/formato.js';
+import { precoServico } from '../../regras/pagamento.js';
 import { faltaPagar } from '../../regras/pagamento.js';
 import { montarPainel, tratarErro, etiquetaStatus, avatar } from './layout.js';
 import { urlAgendamento, copiarTexto } from '../../utils/compartilhar.js';
@@ -235,7 +236,7 @@ async function modalEncaixe() {
     preencher(listaServicos, disponiveis.map(s => {
       const caixa = h('input', { type: 'checkbox', id: 'e-s-' + s.id, checked: marcados.has(s.id),
         onchange: (e) => { e.target.checked ? marcados.add(s.id) : marcados.delete(s.id); } });
-      return h('label', { class: 'linha-check', for: 'e-s-' + s.id }, caixa, h('span', {}, `${s.nome} · ${duracao(s.duracaoMinutos)} · ${moeda(s.preco)}`));
+      return h('label', { class: 'linha-check', for: 'e-s-' + s.id }, caixa, h('span', {}, `${s.nome} · ${duracao(s.duracaoMinutos)} · ${moeda(precoServico(s, prof))}`));
     }));
   };
   if (fProf) fProf.querySelector('select').addEventListener('change', desenharServicos);

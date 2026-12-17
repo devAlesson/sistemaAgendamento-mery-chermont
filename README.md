@@ -6,6 +6,15 @@ O pagamento Pix, o código do WhatsApp, o envio de mensagens e o login são **si
 
 ---
 
+## Novidades desta versão
+
+- **Rosa veneziano** (`#9E5A68`, aproximado da foto da tinta) em botões e destaques. A mesma cor vai no `theme-color` e nos `manifest.webmanifest`, que é o que pinta a barra do navegador/sistema no Android.
+- **Avisos em vermelho**: "aguardando sinal", pendências, estoque baixo e alertas usam `--status-pendente-*` (vermelho) em `css/variaveis.css`.
+- **Preço por profissional**: em Profissionais → Editar, cada serviço marcado tem um campo de preço (vazio = preço padrão). A cliente vê "a partir de R$ X" e o preço exato depois de escolher com quem vai fazer. Regras em `js/regras/pagamento.js` (`precoServico`, `menorPreco`, `precoVaria`). O preço fica gravado no agendamento (`itens`), então mudar a tabela depois não altera agendamentos antigos.
+- **Adicionais** no Atendimento: botão "+ Adicional" (descrição + valor) soma no total.
+- **Pendências**: "Fechar e deixar o resto pendente" conclui o atendimento com dívida. Tudo aparece na tela **Pendências** (só a dona), com número vermelho no menu, na ficha da cliente e como aviso no próximo atendimento dela. Dá para receber ou mandar lembrete pelo WhatsApp.
+- **Loja**: foto e categoria por produto, filtros (busca, categoria, estoque baixo, esgotados, ocultos), **Registrar venda** (só a dona; avulsa ou dentro do atendimento), estoque baixa sozinho, cancelar devolve ao estoque, "pagar depois" vira pendência. A cliente vê a vitrine com fotos na aba Loja. As vendas entram no **Financeiro** (recebido serviços × loja, mais vendidos).
+
 ## Como rodar no VS Code
 
 1. Abra a pasta `mery-chermont` no VS Code.

@@ -8,9 +8,9 @@
 // para a demonstração sempre parecer viva, em qualquer dia.
 // ==========================================================
 import { isoDia, juntarDiaHora } from '../utils/formato.js';
-import { calcularSinal, totalServicos, duracaoServicos } from '../regras/pagamento.js';
+import { calcularSinal, totalServicos, duracaoServicos, precoServico } from '../regras/pagamento.js';
 
-export const VERSAO_DADOS = 4;
+export const VERSAO_DADOS = 5;
 
 export function gerarDadosIniciais(agora = new Date()) {
   const config = {
@@ -82,6 +82,7 @@ export function gerarDadosIniciais(agora = new Date()) {
     {
       id: 'p2', nome: 'Ana Beatriz', papel: 'profissional', usuario: 'ana', senhaDemo: 'ana2026', foto: null, ativo: true, // FICTÍCIA
       servicoIds: ['srv4', 'srv5'], // faz só manicure e pedicure
+      precos: { srv4: 25, srv5: 30 }, // preço dela é diferente do da Mery (FICTÍCIO)
       horarios: {
         0: null, 1: null,
         2: expediente('08:00', '17:00', { inicio: '12:00', fim: '13:00' }),
@@ -120,22 +121,28 @@ export function gerarDadosIniciais(agora = new Date()) {
   // ---------- Agendamentos ----------
   const agendamentos = [];
   let seq = 1;
-  const criar = (diasOffset, horaTexto, clienteIdx, servicoIds, statusForcado) => {
+  // opcoes.pendente = atendimento concluído, mas a cliente ficou devendo parte (vai para Pendências)
+  // opcoes.adicional = { descricao, valor } lançado no fechamento
+  const criar = (diasOffset, horaTexto, clienteIdx, servicoIds, statusForcado, opcoes = {}) => {
     const dia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + diasOffset);
     const inicio = juntarDiaHora(isoDia(dia), horaTexto);
     const servs = servicos.filter(s => servicoIds.includes(s.id));
-    const total = totalServicos(servs);
-    const sinal = calcularSinal(total, config.sinalPercentual);
+    // Manicure/pedicure vão para a Ana; o resto fica com a Mery
+    const profissionalId = servicoIds.every(id => ['srv4', 'srv5'].includes(id)) ? 'p2' : 'p1';
+    const prof = profissionais.find(p => p.id === profissionalId);
+    // "itens" guarda o preço do dia: se o preço mudar depois, o histórico não muda
+    const itens = servs.map(s => ({ servicoId: s.id, nome: s.nome, preco: precoServico(s, prof) }));
+    const adicionais = opcoes.adicional ? [{ id: 'ad' + seq, ...opcoes.adicional, em: inicio.toISOString() }] : [];
+    const total = Math.round((totalServicos(servs, prof) + adicionais.reduce((t, x) => t + x.valor, 0)) * 100) / 100;
+    const sinal = calcularSinal(totalServicos(servs, prof), config.sinalPercentual);
     const fim = new Date(inicio.getTime() + duracaoServicos(servs) * 60000);
-    let status = statusForcado || (fim < agora ? 'concluido' : 'confirmado');
+    const status = statusForcado || (fim < agora ? 'concluido' : 'confirmado');
     const pagamentos = [];
     const criadoEm = new Date(inicio.getTime() - 3 * 86400000).toISOString();
     if (status !== 'pendente') pagamentos.push({ tipo: 'sinal', valor: sinal, metodo: 'pix', em: criadoEm });
-    if (status === 'concluido') pagamentos.push({ tipo: 'restante', valor: Math.round((total - sinal) * 100) / 100, metodo: ['pix', 'dinheiro', 'cartao'][seq % 3], em: fim.toISOString() });
-    // Manicure/pedicure vão para a Ana; o resto fica com a Mery
-    const profissionalId = servicoIds.every(id => ['srv4', 'srv5'].includes(id)) ? 'p2' : 'p1';
+    if (status === 'concluido' && !opcoes.pendente) pagamentos.push({ tipo: 'restante', valor: Math.round((total - sinal) * 100) / 100, metodo: ['pix', 'dinheiro', 'cartao'][seq % 3], em: fim.toISOString() });
     agendamentos.push({
-      id: 'ag' + (seq++), clienteId: clientes[clienteIdx].id, servicoIds, profissionalId,
+      id: 'ag' + (seq++), clienteId: clientes[clienteIdx].id, servicoIds, profissionalId, itens, adicionais,
       inicio: inicio.toISOString(), fim: fim.toISOString(),
       total, sinal, status, pagamentos, criadoEm,
       pixExpiraEm: status === 'pendente' ? new Date(agora.getTime() + 20 * 60000).toISOString() : null,
@@ -145,7 +152,7 @@ export function gerarDadosIniciais(agora = new Date()) {
   // Passado (para o financeiro ter números)
   criar(-9, '09:00', 0, ['srv1']); criar(-8, '14:00', 1, ['srv4', 'srv5']); criar(-7, '10:00', 2, ['srv2']);
   criar(-6, '08:00', 3, ['srv4']); criar(-5, '15:00', 4, ['srv3']); criar(-4, '09:30', 5, ['srv1']);
-  criar(-3, '13:00', 6, ['srv5']); criar(-2, '10:00', 0, ['srv4']); criar(-1, '08:00', 1, ['srv2']);
+  criar(-3, '13:00', 6, ['srv5']); criar(-2, '10:00', 0, ['srv1'], null, { pendente: true, adicional: { descricao: '2 unhas quebradas (reconstrução)', valor: 20 } }); criar(-1, '08:00', 1, ['srv2']);
   criar(-1, '14:00', 7, ['srv4'], 'faltou');
   // Hoje
   criar(0, '08:00', 4, ['srv4']); criar(0, '09:00', 2, ['srv1']); criar(0, '13:30', 0, ['srv4', 'srv5']);
@@ -173,12 +180,27 @@ export function gerarDadosIniciais(agora = new Date()) {
   }));
 
   const produtos = [
-    { id: 'pr1', nome: 'Óleo de cutícula 15 ml', preco: 25, estoque: 2, ativo: true, descricao: 'Hidrata e fortalece as cutículas.' },
-    { id: 'pr2', nome: 'Esmalte nude rosé', preco: 18, estoque: 4, ativo: true, descricao: 'A cor mais pedida do studio.' },
-    { id: 'pr3', nome: 'Kit lixas premium', preco: 15, estoque: 10, ativo: true, descricao: '3 lixas de gramaturas diferentes.' },
-    { id: 'pr4', nome: 'Creme para mãos', preco: 32, estoque: 7, ativo: true, descricao: 'Toque seco, perfume suave.' },
-    { id: 'pr5', nome: 'Base fortalecedora', preco: 22, estoque: 0, ativo: true, descricao: 'Para unhas fracas e quebradiças.' }
+    { id: 'pr1', nome: 'Óleo de cutícula 15 ml', categoria: 'Cuidados', preco: 25, estoque: 2, ativo: true, foto: null, descricao: 'Hidrata e fortalece as cutículas.' },
+    { id: 'pr2', nome: 'Esmalte nude rosé', categoria: 'Esmaltes', preco: 18, estoque: 4, ativo: true, foto: null, descricao: 'A cor mais pedida do studio.' },
+    { id: 'pr3', nome: 'Kit lixas premium', categoria: 'Acessórios', preco: 15, estoque: 10, ativo: true, foto: null, descricao: '3 lixas de gramaturas diferentes.' },
+    { id: 'pr4', nome: 'Creme para mãos', categoria: 'Cuidados', preco: 32, estoque: 7, ativo: true, foto: null, descricao: 'Toque seco, perfume suave.' },
+    { id: 'pr5', nome: 'Base fortalecedora', categoria: 'Esmaltes', preco: 22, estoque: 0, ativo: true, foto: null, descricao: 'Para unhas fracas e quebradiças.' },
+    { id: 'pr6', nome: 'Esmalte vermelho clássico', categoria: 'Esmaltes', preco: 18, estoque: 6, ativo: true, foto: null, descricao: 'Vermelho que não sai de moda.' }
   ];
+
+  // Vendas da loja (FICTÍCIAS), para o relatório ter números
+  const vendas = [
+    { dias: -6, itens: [['pr2', 1], ['pr3', 1]], cliente: 3, metodo: 'pix' },
+    { dias: -3, itens: [['pr4', 1]], cliente: null, metodo: 'dinheiro' },
+    { dias: -1, itens: [['pr1', 1]], cliente: 1, metodo: 'cartao' },
+    { dias: -1, itens: [['pr2', 2]], cliente: 6, metodo: null } // ficou pendente
+  ].map((v, n) => {
+    const itens = v.itens.map(([id, qtd]) => { const p = produtos.find(x => x.id === id); return { produtoId: id, nome: p.nome, preco: p.preco, qtd }; });
+    const total = itens.reduce((t, x) => t + x.preco * x.qtd, 0);
+    const em = new Date(agora.getTime() + v.dias * 86400000).toISOString();
+    return { id: 'vd' + (n + 1), itens, total, clienteId: v.cliente === null ? null : clientes[v.cliente].id, agendamentoId: null,
+      pagamentos: v.metodo ? [{ valor: total, metodo: v.metodo, em }] : [], status: 'ativa', em };
+  });
 
   const modelos = {
     confirmacao: 'Oi, {nome}! Seu horário está confirmado: {servico} com {profissional}, {data} às {hora}. No dia, falta pagar {restante}. Endereço: {endereco} — {mapa}. Até lá!',
@@ -189,7 +211,7 @@ export function gerarDadosIniciais(agora = new Date()) {
 
   return {
     versao: VERSAO_DADOS,
-    config, servicos, profissionais, clientes, agendamentos, bloqueios, portfolio, produtos,
+    config, servicos, profissionais, clientes, vendas, agendamentos, bloqueios, portfolio, produtos,
     modelos, mensagensEnviadas: [], codigosVerificacao: {}, tentativasEnvio: {}
   };
 }

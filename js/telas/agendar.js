@@ -9,7 +9,7 @@ import * as api from '../api/index.js';
 import { h, preencher, icone, toast, mostrarErroCampo, campo, avatarPessoa } from '../utils/dom.js';
 import { moeda, duracao, isoDia, diaSemanaCurto, dataPorExtenso, hora, aplicarMascaraTelefone, primeiroNome, telefone } from '../utils/formato.js';
 import { validarTelefone, validarNome, validarNascimento } from '../utils/validacao.js';
-import { totalServicos, duracaoServicos, calcularSinal } from '../regras/pagamento.js';
+import { totalServicos, duracaoServicos, calcularSinal, precoServico } from '../regras/pagamento.js';
 import { proximosDias, fazTodosOsServicos } from '../regras/agenda.js';
 import { mostrarFaixaDemo } from '../utils/demo.js';
 import { lerSelecao, limparSelecao } from './selecao.js';
@@ -81,12 +81,18 @@ function passos(atual) {
     [1, 2, 3, 4].map(n => h('span', { class: n <= atual ? 'feito' : '' })));
 }
 
+/** Profissional escolhida (o preço pode mudar conforme quem atende) */
+function profissionalEscolhida() {
+  return estado.profissionais?.find(p => p.id === estado.profissionalId) || null;
+}
+
 function resumoServicos() {
-  const total = totalServicos(estado.servicos);
+  const prof = profissionalEscolhida();
+  const total = totalServicos(estado.servicos, prof);
   return h('div', { class: 'card' },
     h('div', { class: 'card-titulo' }, h('h2', {}, 'Seus serviços'), h('a', { href: 'index.html', class: 'texto-pequeno' }, 'Alterar')),
     h('div', { class: 'resumo-servicos' },
-      estado.servicos.map(s => h('div', { class: 'linha-info' }, h('span', {}, s.nome), h('span', {}, moeda(s.preco))))),
+      estado.servicos.map(s => h('div', { class: 'linha-info' }, h('span', {}, s.nome), h('span', {}, moeda(precoServico(s, prof)))))),
     h('hr', { class: 'divisor' }),
     h('div', { class: 'linha-info' }, h('span', {}, `Total · ${duracao(duracaoServicos(estado.servicos))}`), h('span', {}, moeda(total)))
   );
@@ -231,13 +237,15 @@ function telaHorario() {
         e.currentTarget.setAttribute('aria-pressed', 'true');
         desenharAgenda();
       }
-    }, avatarPessoa(p, 64), h('span', {}, primeiroNome(p.nome)), p.papel === 'dona' ? h('small', {}, 'Nail designer') : h('small', {}, 'Profissional'))));
+    }, avatarPessoa(p, 64), h('span', {}, primeiroNome(p.nome)), p.papel === 'dona' ? h('small', {}, 'Nail designer') : h('small', {}, 'Profissional'),
+      elegiveis.length > 1 ? h('strong', { class: 'preco-profissional' }, moeda(totalServicos(estado.servicos, p))) : null)));
+  const areaResumo = h('div', {});
 
   preencher(app,
     topo('Dia e horário', 'index.html'), passos(2),
     h('div', { class: 'secao' },
       estado.cliente?.nome ? h('p', { style: { fontWeight: '700', color: 'var(--cor-primaria)' } }, `Oi, ${primeiroNome(estado.cliente.nome)}!`) : null,
-      resumoServicos(),
+      areaResumo,
       h('h2', {}, elegiveis.length > 1 ? 'Com quem você quer fazer?' : 'Quem vai te atender'),
       faixaProfissionais,
       areaAgenda
@@ -246,6 +254,7 @@ function telaHorario() {
   desenharAgenda();
 
   function desenharAgenda() {
+    preencher(areaResumo, resumoServicos()); // atualiza os preços para a profissional escolhida
     const profissional = elegiveis.find(p => p.id === estado.profissionalId);
     if (!profissional) {
       preencher(areaAgenda, h('p', { class: 'texto-suave' }, 'Escolha a profissional para ver os horários.'));
@@ -299,7 +308,7 @@ function telaHorario() {
     }
 
     function atualizarBotao() {
-      const total = totalServicos(estado.servicos);
+      const total = totalServicos(estado.servicos, profissional);
       if (estado.horaEscolhida) {
         botao.disabled = false;
         botao.textContent = `Pagar sinal de ${moeda(calcularSinal(total, estado.config.sinalPercentual))}`;

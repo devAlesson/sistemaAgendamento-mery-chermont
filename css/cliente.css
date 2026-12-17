@@ -90,7 +90,7 @@
   position: relative; z-index: 1; width: 44px; height: 44px;
   border-radius: 50% 50% 50% 4px; transform: rotate(-45deg);
   background: var(--cor-primaria); display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 6px 14px rgba(179, 84, 111, 0.35);
+  box-shadow: 0 6px 14px rgba(158, 90, 104, 0.35);
 }
 .mapa-pino::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF; }
 
@@ -155,7 +155,7 @@
   width: 104px; height: 104px; border-radius: 34px; margin: 8px auto 0;
   background: var(--cor-primaria); color: #FFFFFF;
   display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 14px 30px rgba(179, 84, 111, 0.30);
+  box-shadow: 0 14px 30px rgba(158, 90, 104, 0.30);
 }
 .sucesso-icone svg { width: 50px; height: 50px; stroke-width: 2.4; }
 .ingresso-divisor { border-top: 2px dashed var(--cor-borda-suave); margin: 4px 0; }
@@ -256,3 +256,20 @@
   .aviso-reserva-topo { flex: 1; }
   .aviso-reserva-itens { flex-direction: column; flex-shrink: 0; }
 }
+
+/* ---------- Loja (vitrine com fotos) ---------- */
+.vitrine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 720px) { .vitrine { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.produto-vitrine { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.produto-foto {
+  position: relative; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.produto-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.produto-esgotado { position: absolute; top: 8px; left: 8px; }
+.produto-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.produto-info small { font-size: 12px; }
+.produto-preco { color: var(--cor-primaria); margin-top: 4px; }
+
+/* preço total ao lado de cada profissional na hora de escolher */
+.preco-profissional { font-size: 13px; color: var(--cor-primaria); }

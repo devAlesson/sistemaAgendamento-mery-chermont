@@ -6,7 +6,7 @@
 import * as api from '../api/index.js';
 import { h, preencher, icone, toast, abrirModal, avatarPessoa } from '../utils/dom.js';
 import { moeda, duracao } from '../utils/formato.js';
-import { totalServicos, duracaoServicos, calcularSinal } from '../regras/pagamento.js';
+import { duracaoServicos, calcularSinal, menorPreco, precoVaria } from '../regras/pagamento.js';
 import { mostrarFaixaDemo } from '../utils/demo.js';
 import { lerSelecao, salvarSelecao } from './selecao.js';
 import { copiarTexto, urlAgendamento } from '../utils/compartilhar.js';
@@ -18,7 +18,8 @@ const estado = {
   dados: null,
   aba: 'servicos',
   selecionados: new Set(lerSelecao()),
-  filtroFotos: 'Todos'
+  filtroFotos: 'Todos',
+  filtroLoja: 'Todos'
 };
 
 iniciar();
@@ -198,7 +199,7 @@ function cardServico(s) {
         h('span', { class: 'servico-nome' }, s.nome),
         h('div', { class: 'servico-chips' },
           h('span', { class: 'chip' }, duracao(s.duracaoMinutos)),
-          h('span', { class: 'chip chip-preco' }, moeda(s.preco))
+          h('span', { class: 'chip chip-preco' }, textoPreco(s))
         ),
         quemFaz(s)
       ),
@@ -208,6 +209,12 @@ function cardServico(s) {
     botaoDetalhes
   );
   return card;
+}
+
+/** Preço que a cliente vê: se muda conforme a profissional, mostra "a partir de" */
+function textoPreco(s) {
+  const profs = estado.dados.profissionais;
+  return precoVaria(s, profs) ? `a partir de ${moeda(menorPreco(s, profs))}` : moeda(s.preco);
 }
 
 /** Fotinhas de quem faz o serviço (só se o studio tiver mais de uma profissional) */
@@ -244,9 +251,12 @@ function atualizarBarra() {
     botao.onclick = (e) => { e.preventDefault(); trocarAba('servicos'); toast('Escolha pelo menos um serviço.'); };
     return;
   }
-  const total = totalServicos(escolhidos);
+  // Preço final só depois de escolher a profissional; aqui mostramos o menor possível
+  const profs = estado.dados.profissionais;
+  const total = escolhidos.reduce((t, s) => t + menorPreco(s, profs), 0);
+  const varia = escolhidos.some(s => precoVaria(s, profs));
   topo.textContent = `${escolhidos.length} ${escolhidos.length === 1 ? 'serviço' : 'serviços'} · ${duracao(duracaoServicos(escolhidos))} · sinal ${moeda(calcularSinal(total, config.sinalPercentual))}`;
-  valor.textContent = moeda(total);
+  valor.textContent = varia ? `a partir de ${moeda(total)}` : moeda(total);
   botao.removeAttribute('aria-disabled');
   botao.onclick = null;
 }
@@ -282,7 +292,7 @@ function abrirFoto(p) {
         p.imagem ? h('img', { src: p.imagem, alt: p.titulo }) : h('span', { class: 'texto-pequeno' }, 'foto do trabalho')),
       h('div', { class: 'servico-chips' },
         h('span', { class: 'chip' }, p.categoria),
-        servico ? h('span', { class: 'chip chip-preco' }, `a partir de ${moeda(servico.preco)}`) : null),
+        servico ? h('span', { class: 'chip chip-preco' }, `a partir de ${moeda(menorPreco(servico, estado.dados.profissionais))}`) : null),
       servico ? h('p', { class: 'texto-suave texto-pequeno' }, `Feito com: ${servico.nome}`) : null
     ),
     acoes: servico ? [{
@@ -299,23 +309,31 @@ function abrirFoto(p) {
 }
 
 // ---------- Aba: Loja ----------
+// A cliente só VÊ os produtos. Quem registra a venda é a Mery, no painel.
 function abaLoja() {
   const { produtos } = estado.dados;
+  const categorias = ['Todos', ...new Set(produtos.map(p => p.categoria || 'Outros'))];
+  if (!categorias.includes(estado.filtroLoja)) estado.filtroLoja = 'Todos';
+  const lista = estado.filtroLoja === 'Todos' ? produtos : produtos.filter(p => (p.categoria || 'Outros') === estado.filtroLoja);
   return h('div', { class: 'secao' },
-    h('div', { class: 'secao-titulo' }, h('h2', {}, 'Loja do studio')),
+    h('div', { class: 'secao-titulo' }, h('h2', {}, 'Loja do studio'), h('span', { class: 'texto-suave texto-pequeno' }, `${lista.length} produtos`)),
     h('div', { class: 'aviso aviso-info' }, icone('sacola'),
       h('span', {}, 'Os produtos são vendidos no studio. Peça para separar no dia do seu atendimento.')),
-    h('div', { class: 'lista-produtos' }, produtos.map((p, i) => h('div', { class: 'card produto' },
-      h('span', { class: `icone-bloco tom-${['rosa', 'lilas', 'pessego', 'menta'][i % 4]}` }, icone('sacola')),
-      h('div', { style: { flex: '1', minWidth: '0' } },
+    categorias.length > 2 ? h('div', { class: 'pilulas', role: 'group', 'aria-label': 'Filtrar produtos' },
+      categorias.map(c => h('button', {
+        type: 'button', class: 'pilula', 'aria-pressed': String(estado.filtroLoja === c),
+        onclick: () => { estado.filtroLoja = c; desenharConteudoAba(); }
+      }, c))) : null,
+    lista.length ? h('div', { class: 'vitrine' }, lista.map((p, i) => h('div', { class: 'card produto-vitrine' },
+      h('div', { class: `produto-foto tom-${['rosa', 'lilas', 'pessego', 'menta'][i % 4]}` },
+        p.foto ? h('img', { src: p.foto, alt: p.nome, loading: 'lazy' }) : icone('sacola', 30),
+        p.estoque > 0 ? null : h('span', { class: 'chip status-pendente produto-esgotado' }, 'Esgotado')),
+      h('div', { class: 'produto-info' },
+        h('small', { class: 'texto-suave' }, p.categoria || 'Outros'),
         h('strong', {}, p.nome),
-        h('p', { class: 'texto-suave texto-pequeno' }, p.descricao)
-      ),
-      h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' } },
-        h('strong', {}, moeda(p.preco)),
-        p.estoque > 0 ? null : h('span', { class: 'chip status-cancelado' }, 'Esgotado')
-      )
-    )))
+        p.descricao ? h('p', { class: 'texto-suave texto-pequeno' }, p.descricao) : null,
+        h('strong', { class: 'produto-preco' }, moeda(p.preco))))))
+      : h('div', { class: 'vazio' }, 'Nenhum produto nessa categoria.')
   );
 }
 

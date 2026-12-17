@@ -14,7 +14,7 @@
 // ==========================================================
 import { gerarDadosIniciais, VERSAO_DADOS } from './dados-iniciais.js';
 import { periodosOcupados, gerarHorarios, horarioEstaLivre, fazTodosOsServicos, expedienteDoDia, validarExpediente } from '../regras/agenda.js';
-import { totalServicos, duracaoServicos, calcularSinal, faltaPagar } from '../regras/pagamento.js';
+import { totalServicos, duracaoServicos, calcularSinal, faltaPagar, precoServico } from '../regras/pagamento.js';
 import { preencherModelo } from '../regras/mensagens.js';
 import { soNumeros, isoDia, juntarDiaHora, diaParaData, dataPorExtenso, hora, moeda, primeiroNome, centavos } from '../utils/formato.js';
 import { validarTelefone, validarNome, validarNascimento, validarPreco, validarDuracao, validarTextoObrigatorio } from '../utils/validacao.js';
@@ -68,10 +68,13 @@ function expirarPixVencidos(banco) {
 
 function montarAgendamento(banco, a) {
   const cliente = banco.clientes.find(c => c.id === a.clienteId) || null;
-  const servicos = banco.servicos.filter(s => a.servicoIds.includes(s.id));
   const prof = banco.profissionais.find(p => p.id === a.profissionalId);
+  // Preço que valeu no dia (guardado em "itens"); se não tiver, calcula pelo preço atual
+  const servicos = banco.servicos.filter(s => a.servicoIds.includes(s.id)).map(s => ({
+    ...s, preco: a.itens?.find(i => i.servicoId === s.id)?.preco ?? precoServico(s, prof)
+  }));
   return {
-    ...copia(a), cliente: cliente ? copia(cliente) : null, servicos: copia(servicos), faltaPagar: faltaPagar(a),
+    ...copia(a), adicionais: copia(a.adicionais || []), cliente: cliente ? copia(cliente) : null, servicos: copia(servicos), faltaPagar: faltaPagar(a),
     profissional: prof ? perfilPublico(prof) : null
   };
 }
@@ -79,7 +82,7 @@ function montarAgendamento(banco, a) {
 /** Só o que pode ser mostrado de uma profissional (nunca usuário/senha) */
 function perfilPublico(p) {
   // Dias e horários de atendimento são públicos (a cliente precisa ver o calendário)
-  return { id: p.id, nome: p.nome, foto: p.foto || null, papel: p.papel, servicoIds: [...p.servicoIds], ativo: p.ativo, horarios: copia(p.horarios) };
+  return { id: p.id, nome: p.nome, foto: p.foto || null, papel: p.papel, servicoIds: [...p.servicoIds], ativo: p.ativo, horarios: copia(p.horarios), precos: copia(p.precos || {}) };
 }
 
 function textoEndereco(config) {
@@ -265,10 +268,11 @@ export async function criarReserva({ servicoIds, profissionalId, isoDiaTexto, ho
   if (!livre) throw new ErroApi('Esse horário acabou de ficar indisponível. Escolha outro.', 'horario_ocupado');
 
   // O valor é calculado aqui ("no servidor"), nunca aceito pronto da tela
-  const total = totalServicos(servs);
+  const total = totalServicos(servs, profissional);
   const sinal = calcularSinal(total, b.config.sinalPercentual);
   const agendamento = {
     id: novoId('ag'), clienteId: cliente.id, servicoIds: servs.map(s => s.id), profissionalId: profissional.id,
+    itens: servs.map(sv => ({ servicoId: sv.id, nome: sv.nome, preco: precoServico(sv, profissional) })), adicionais: [],
     inicio: inicio.toISOString(), fim: new Date(inicio.getTime() + duracao * 60000).toISOString(),
     total, sinal, status: 'pendente', pagamentos: [], criadoEm: new Date().toISOString(),
     pixExpiraEm: new Date(Date.now() + b.config.prazoPagamentoMinutos * 60000).toISOString(),
@@ -448,7 +452,16 @@ export async function salvarProfissional(dados) {
   if (!existente && senha.length < 6) throw new ErroApi('Crie uma senha com pelo menos 6 caracteres.');
   if (existente && senha && senha.length < 6) throw new ErroApi('A nova senha precisa ter pelo menos 6 caracteres.');
 
-  const limpo = { nome: dados.nome.trim(), usuario, servicoIds, horarios };
+  // Preço próprio por serviço (vazio = usa o preço padrão do serviço)
+  const precos = {};
+  for (const id of servicoIds) {
+    const v = dados.precos?.[id];
+    if (v === undefined || v === null || v === '') continue;
+    const erroPreco = validarPreco(v);
+    if (erroPreco) throw new ErroApi(`${b.servicos.find(x => x.id === id)?.nome}: ${erroPreco}`);
+    precos[id] = centavos(v);
+  }
+  const limpo = { nome: dados.nome.trim(), usuario, servicoIds, horarios, precos };
   if (dados.foto !== undefined) limpo.foto = dados.foto;
   if (senha) limpo.senhaDemo = senha; // SIMULADO: no real o servidor guarda só o hash
   if (existente) {
@@ -493,7 +506,8 @@ export async function obterAgendamento(id) {
   const b = lerBanco();
   const a = b.agendamentos.find(x => x.id === id);
   exigirAcessoAoAgendamento(b, a);
-  return montarAgendamento(b, a);
+  const pend = pendenciasDaCliente(b, a.clienteId).filter(x => x.id !== a.id);
+  return { ...montarAgendamento(b, a), outrasPendencias: centavos(pend.reduce((t, x) => t + x.valor, 0)) };
 }
 
 export async function registrarPagamento(id, { metodo, valor }) {
@@ -583,7 +597,8 @@ export async function criarEncaixe({ clienteId, novaCliente, servicoIds, profiss
   const a = {
     id: novoId('ag'), clienteId: cliente.id, servicoIds: servs.map(s => s.id), profissionalId: profissional.id,
     inicio: inicio.toISOString(), fim: fim.toISOString(),
-    total: totalServicos(servs), sinal: 0, status: 'confirmado', pagamentos: [],
+    itens: servs.map(sv => ({ servicoId: sv.id, nome: sv.nome, preco: precoServico(sv, profissional) })), adicionais: [],
+    total: totalServicos(servs, profissional), sinal: 0, status: 'confirmado', pagamentos: [],
     criadoEm: new Date().toISOString(), pixExpiraEm: null, origem: 'encaixe'
   };
   b.agendamentos.push(a);
@@ -644,7 +659,8 @@ export async function listarClientes({ busca = '' } = {}) {
       const ags = b.agendamentos.filter(a => a.clienteId === c.id);
       const concluidos = ags.filter(a => a.status === 'concluido');
       const ultimo = concluidos.sort((x, y) => new Date(y.inicio) - new Date(x.inicio))[0];
-      return { ...copia(c), visitas: concluidos.length, ultimaVisita: ultimo?.inicio || null, faltas: ags.filter(a => a.status === 'faltou').length };
+      const pendente = centavos(pendenciasDaCliente(b, c.id).reduce((t, x) => t + x.valor, 0));
+      return { ...copia(c), visitas: concluidos.length, ultimaVisita: ultimo?.inicio || null, faltas: ags.filter(a => a.status === 'faltou').length, pendente };
     });
 }
 
@@ -656,7 +672,8 @@ export async function obterCliente(id) {
   const historico = b.agendamentos.filter(a => a.clienteId === id)
     .sort((x, y) => new Date(y.inicio) - new Date(x.inicio)).map(a => montarAgendamento(b, a));
   const gasto = centavos(historico.reduce((s, a) => s + a.pagamentos.reduce((t, p) => t + p.valor, 0), 0));
-  return { ...copia(c), historico, gasto };
+  const pendencias = pendenciasDaCliente(b, id);
+  return { ...copia(c), historico, gasto, pendencias, pendente: centavos(pendencias.reduce((t, x) => t + x.valor, 0)) };
 }
 
 export async function salvarCliente(dados) {
@@ -778,9 +795,18 @@ export async function salvarProduto(dados) {
   const estoque = Number(dados.estoque);
   if (!Number.isInteger(estoque) || estoque < 0) throw new ErroApi('Estoque precisa ser um número inteiro (0 ou mais).');
   const b = lerBanco();
-  const limpo = { nome: dados.nome.trim(), preco: centavos(dados.preco), estoque, descricao: String(dados.descricao || '').trim().slice(0, 200) };
+  const limpo = {
+    nome: dados.nome.trim(), preco: centavos(dados.preco), estoque,
+    categoria: String(dados.categoria || '').trim().slice(0, 30) || 'Outros',
+    descricao: String(dados.descricao || '').trim().slice(0, 200)
+  };
+  // Foto: undefined = não mexe · null = remove · texto = nova foto (já reduzida)
+  if (dados.foto !== undefined) {
+    if (dados.foto !== null && !String(dados.foto).startsWith('data:image/jpeg')) throw new ErroApi('Foto inválida.');
+    limpo.foto = dados.foto;
+  }
   if (dados.id) Object.assign(b.produtos.find(p => p.id === dados.id), limpo);
-  else b.produtos.push({ id: novoId('pr'), ativo: true, ...limpo });
+  else b.produtos.push({ id: novoId('pr'), ativo: true, foto: null, ...limpo });
   gravarBanco(b);
 }
 
@@ -799,6 +825,181 @@ export async function alternarProduto(id) {
   const p = b.produtos.find(x => x.id === id);
   p.ativo = !p.ativo;
   gravarBanco(b);
+}
+
+// ---------- Adicionais e pendências ----------
+/**
+ * ADICIONAL: valor extra lançado no fechamento (unha quebrada, reparo...).
+ * Soma no total do atendimento.
+ */
+export async function adicionarAdicional(id, { descricao, valor }) {
+  await esperar(200);
+  const b = lerBanco();
+  const a = b.agendamentos.find(x => x.id === id);
+  exigirAcessoAoAgendamento(b, a);
+  const erro = validarTextoObrigatorio(descricao, 'a descrição', 80) || validarPreco(valor);
+  if (erro) throw new ErroApi(erro);
+  if (['cancelado', 'faltou', 'expirado'].includes(a.status)) throw new ErroApi('Esse atendimento não está mais aberto.');
+  const v = centavos(valor);
+  a.adicionais = a.adicionais || [];
+  a.adicionais.push({ id: novoId('ad'), descricao: descricao.trim(), valor: v, em: new Date().toISOString() });
+  a.total = centavos(a.total + v);
+  if (a.status === 'concluido' && faltaPagar(a) > 0) { /* continua concluído, agora com pendência */ }
+  gravarBanco(b);
+  return montarAgendamento(b, a);
+}
+
+export async function removerAdicional(id, adicionalId) {
+  await esperar(150);
+  const b = lerBanco();
+  const a = b.agendamentos.find(x => x.id === id);
+  exigirAcessoAoAgendamento(b, a);
+  const ad = (a.adicionais || []).find(x => x.id === adicionalId);
+  if (!ad) throw new ErroApi('Adicional não encontrado.');
+  if (faltaPagar(a) < ad.valor) throw new ErroApi('Esse valor já foi pago e não pode ser removido.');
+  a.adicionais = a.adicionais.filter(x => x.id !== adicionalId);
+  a.total = centavos(a.total - ad.valor);
+  gravarBanco(b);
+  return montarAgendamento(b, a);
+}
+
+/** Fecha o atendimento mesmo faltando pagar: o que falta vira PENDÊNCIA */
+export async function concluirComPendencia(id) {
+  await esperar(200);
+  const b = lerBanco();
+  const a = b.agendamentos.find(x => x.id === id);
+  exigirAcessoAoAgendamento(b, a);
+  if (!['confirmado', 'pendente'].includes(a.status)) throw new ErroApi('Esse atendimento não está aberto.');
+  a.status = 'concluido';
+  gravarBanco(b);
+  return montarAgendamento(b, a);
+}
+
+/** Tudo que uma cliente está devendo (atendimentos e compras da loja) */
+function pendenciasDaCliente(b, clienteId) {
+  return listaDePendencias(b).filter(x => x.clienteId === clienteId);
+}
+
+function listaDePendencias(b) {
+  const lista = [];
+  for (const a of b.agendamentos) {
+    if (a.status !== 'concluido' || faltaPagar(a) <= 0) continue;
+    lista.push({
+      tipo: 'atendimento', id: a.id, clienteId: a.clienteId, data: a.inicio, valor: faltaPagar(a), total: a.total,
+      descricao: b.servicos.filter(s => a.servicoIds.includes(s.id)).map(s => s.nome).join(' + ') +
+        ((a.adicionais || []).length ? ` + ${a.adicionais.map(x => x.descricao).join(', ')}` : '')
+    });
+  }
+  for (const v of b.vendas) {
+    const falta = faltaVenda(v);
+    if (v.status !== 'ativa' || falta <= 0) continue;
+    lista.push({ tipo: 'venda', id: v.id, clienteId: v.clienteId, data: v.em, valor: falta, total: v.total,
+      descricao: 'Loja: ' + v.itens.map(i => `${i.qtd}× ${i.nome}`).join(', ') });
+  }
+  return lista;
+}
+
+/** Tela de Pendências (só a dona) */
+export async function listarPendencias() {
+  await esperar(100);
+  const b = lerBanco();
+  exigirDona(b);
+  return listaDePendencias(b)
+    .map(x => {
+      const c = b.clientes.find(y => y.id === x.clienteId);
+      return { ...x, cliente: c ? { id: c.id, nome: c.nome, telefone: c.telefone } : null };
+    })
+    .sort((x, y) => new Date(x.data) - new Date(y.data));
+}
+
+/** Quantas pendências existem (para o número vermelho no menu) */
+export function contarPendencias() {
+  try {
+    const b = lerBanco();
+    return listaDePendencias(b).length;
+  } catch { return 0; }
+}
+
+// ---------- Loja: vendas ----------
+const faltaVenda = (v) => Math.max(0, centavos(v.total - (v.pagamentos || []).reduce((t, p) => t + p.valor, 0)));
+
+function montarVenda(b, v) {
+  const c = b.clientes.find(x => x.id === v.clienteId);
+  return { ...copia(v), cliente: c ? { id: c.id, nome: c.nome } : null, faltaPagar: faltaVenda(v) };
+}
+
+/**
+ * Registra uma venda da loja (só a dona).
+ * itens: [{ produtoId, qtd }] · metodo: 'pix' | 'dinheiro' | 'cartao'
+ * pendente: true = a cliente leva e paga depois (precisa escolher a cliente)
+ */
+export async function registrarVenda({ itens, clienteId = null, agendamentoId = null, metodo = 'pix', pendente = false }) {
+  await esperar(300);
+  const b = lerBanco();
+  exigirDona(b);
+  const limpos = (itens || []).map(i => ({ produtoId: i.produtoId, qtd: Number(i.qtd) })).filter(i => i.qtd > 0);
+  if (!limpos.length) throw new ErroApi('Escolha pelo menos um produto.');
+  const cliente = clienteId ? b.clientes.find(c => c.id === clienteId) : null;
+  if (clienteId && !cliente) throw new ErroApi('Cliente não encontrada.');
+  if (pendente && !cliente) throw new ErroApi('Para deixar pendente, escolha a cliente.');
+  // Confere o estoque de tudo ANTES de baixar qualquer coisa
+  const itensVenda = limpos.map(i => {
+    const p = b.produtos.find(x => x.id === i.produtoId);
+    if (!p) throw new ErroApi('Produto não encontrado.');
+    if (!Number.isInteger(i.qtd)) throw new ErroApi('Quantidade inválida.');
+    if (i.qtd > p.estoque) throw new ErroApi(`${p.nome}: só ${p.estoque} em estoque.`);
+    return { produtoId: p.id, nome: p.nome, preco: p.preco, qtd: i.qtd };
+  });
+  itensVenda.forEach(i => { b.produtos.find(x => x.id === i.produtoId).estoque -= i.qtd; });
+  const total = centavos(itensVenda.reduce((t, i) => t + i.preco * i.qtd, 0));
+  const agora = new Date().toISOString();
+  const venda = {
+    id: novoId('vd'), itens: itensVenda, total, clienteId: cliente?.id || null, agendamentoId: agendamentoId || null,
+    pagamentos: pendente ? [] : [{ valor: total, metodo, em: agora }], status: 'ativa', em: agora
+  };
+  b.vendas.push(venda);
+  gravarBanco(b);
+  return montarVenda(b, venda);
+}
+
+export async function listarVendas({ deIso, ateIso, agendamentoId = null } = {}) {
+  await esperar(80);
+  const b = lerBanco();
+  exigirDona(b);
+  const de = deIso ? diaParaData(deIso) : new Date(0);
+  const ate = ateIso ? new Date(diaParaData(ateIso).getTime() + 86400000) : new Date(8.64e15);
+  return b.vendas
+    .filter(v => new Date(v.em) >= de && new Date(v.em) < ate)
+    .filter(v => !agendamentoId || v.agendamentoId === agendamentoId)
+    .sort((x, y) => new Date(y.em) - new Date(x.em))
+    .map(v => montarVenda(b, v));
+}
+
+/** Cancela a venda e devolve os produtos ao estoque */
+export async function cancelarVenda(id) {
+  await esperar(200);
+  const b = lerBanco();
+  exigirDona(b);
+  const v = b.vendas.find(x => x.id === id);
+  if (!v || v.status !== 'ativa') throw new ErroApi('Venda não encontrada.');
+  v.status = 'cancelada';
+  v.itens.forEach(i => { const p = b.produtos.find(x => x.id === i.produtoId); if (p) p.estoque += i.qtd; });
+  gravarBanco(b);
+}
+
+export async function receberVenda(id, { metodo, valor }) {
+  await esperar(250);
+  const b = lerBanco();
+  exigirDona(b);
+  const v = b.vendas.find(x => x.id === id);
+  if (!v || v.status !== 'ativa') throw new ErroApi('Venda não encontrada.');
+  const falta = faltaVenda(v);
+  const valorFinal = centavos(valor ?? falta);
+  if (!(valorFinal > 0)) throw new ErroApi('Informe um valor maior que zero.');
+  if (valorFinal > falta) throw new ErroApi(`O valor passa do que falta (${moeda(falta)}).`);
+  v.pagamentos.push({ valor: valorFinal, metodo, em: new Date().toISOString() });
+  gravarBanco(b);
+  return montarVenda(b, v);
 }
 
 // ---------- Mensagens ----------
@@ -856,8 +1057,14 @@ export async function resumoFinanceiro({ deIso, ateIso }) {
   const ate = new Date(diaParaData(ateIso).getTime() + 86400000);
   const noPeriodo = (data) => new Date(data) >= de && new Date(data) < ate;
 
-  const pagamentos = b.agendamentos.flatMap(a => a.pagamentos.map(p => ({ ...p, agendamentoId: a.id }))).filter(p => noPeriodo(p.em));
+  // Recebido = pagamentos de atendimentos + pagamentos de vendas da loja
+  const pagamentosAtend = b.agendamentos.flatMap(a => a.pagamentos).filter(p => noPeriodo(p.em));
+  const vendasAtivas = b.vendas.filter(v => v.status === 'ativa');
+  const pagamentosVendas = vendasAtivas.flatMap(v => v.pagamentos).filter(p => noPeriodo(p.em));
+  const pagamentos = [...pagamentosAtend, ...pagamentosVendas];
   const recebido = centavos(pagamentos.reduce((s, p) => s + p.valor, 0));
+  const recebidoServicos = centavos(pagamentosAtend.reduce((s, p) => s + p.valor, 0));
+  const recebidoLoja = centavos(pagamentosVendas.reduce((s, p) => s + p.valor, 0));
   const porMetodo = { pix: 0, dinheiro: 0, cartao: 0 };
   pagamentos.forEach(p => { porMetodo[p.metodo] = centavos((porMetodo[p.metodo] || 0) + p.valor); });
 
@@ -878,8 +1085,23 @@ export async function resumoFinanceiro({ deIso, ateIso }) {
     return { nome: p.nome, atendimentos: dela.length, valor: centavos(dela.reduce((s, a) => s + a.total, 0)) };
   }).filter(x => x.atendimentos > 0 || b.profissionais.length > 1);
 
+  // Loja no período
+  const vendasPeriodo = vendasAtivas.filter(v => noPeriodo(v.em));
+  const contagemProdutos = {};
+  vendasPeriodo.forEach(v => v.itens.forEach(i => { contagemProdutos[i.nome] = (contagemProdutos[i.nome] || 0) + i.qtd; }));
+  const loja = {
+    vendas: vendasPeriodo.length,
+    valor: centavos(vendasPeriodo.reduce((t, v) => t + v.total, 0)),
+    itens: vendasPeriodo.reduce((t, v) => t + v.itens.reduce((q, i) => q + i.qtd, 0), 0),
+    maisVendidos: Object.entries(contagemProdutos).map(([nome, qtd]) => ({ nome, qtd })).sort((x, y) => y.qtd - x.qtd).slice(0, 5)
+  };
+  // Pendências em aberto (não depende do período: é o que está devendo hoje)
+  const pendencias = listaDePendencias(b);
+  const pendente = { quantidade: pendencias.length, valor: centavos(pendencias.reduce((t, x) => t + x.valor, 0)) };
+
   return {
-    recebido, porMetodo, aReceber, sinaisRetidos, porProfissional,
+    recebido, recebidoServicos, recebidoLoja, loja, pendente,
+    porMetodo, aReceber, sinaisRetidos, porProfissional,
     atendimentos: concluidos.length, faltas: faltas.length,
     cancelados: ags.filter(a => a.status === 'cancelado').length,
     ticketMedio: concluidos.length ? centavos(concluidos.reduce((s, a) => s + a.total, 0) / concluidos.length) : 0,
