@@ -9,6 +9,7 @@ import { validarImagem, TIPOS_IMAGEM } from '../../utils/validacao.js';
 import { reduzirImagem } from '../../utils/imagem.js';
 import { montarPainel, tratarErro, avatar, editorHorarios } from './layout.js';
 import { moeda } from '../../utils/formato.js';
+import { CORES_PROFISSIONAL } from '../../regras/cores.js';
 
 const { conteudo, acoes } = await montarPainel({ pagina: 'profissionais', titulo: 'Profissionais' });
 acoes.append(h('button', { type: 'button', class: 'btn btn-primario', onclick: () => modalProfissional() }, icone('mais'), 'Nova profissional'));
@@ -33,20 +34,20 @@ async function carregar() {
 
 function cartao(p) {
   const dias = Object.entries(p.horarios).filter(([, x]) => x).map(([d]) => DIAS_CURTOS[d]).join(', ');
-  return h('div', { class: 'card', style: { display: 'flex', flexDirection: 'column', gap: '12px', opacity: p.ativo ? '1' : '0.55' } },
+  return h('div', { class: `card cartao-equipe tema-${p.cor}`, style: { opacity: p.ativo ? '1' : '0.55' } },
     h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } },
       avatar(p, 56),
       h('div', { style: { flex: '1', minWidth: '0' } },
         h('strong', {}, p.nome),
         h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' } },
-          h('span', { class: p.papel === 'dona' ? 'chip chip-preco' : 'chip' }, p.papel === 'dona' ? 'Dona · acesso total' : 'Só a própria agenda'),
+          h('span', { class: 'chip chip-tema' }, p.papel === 'dona' ? 'Dona · acesso total' : 'Só a própria agenda'),
           p.ativo ? null : h('span', { class: 'chip status-cancelado' }, 'Desativada')))),
     h('div', { class: 'linha-info' }, h('span', {}, 'Usuário'), h('span', {}, p.usuario)),
     h('div', { class: 'linha-info' }, h('span', {}, 'Atende'), h('span', {}, dias || '—')),
     h('div', {},
       h('span', { class: 'rotulo' }, 'Serviços'),
       h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' } },
-        servicos.filter(s => p.servicoIds.includes(s.id)).map(s => h('span', { class: 'chip' }, `${s.nome} · ${moeda(p.precos?.[s.id] ?? s.preco)}`)))),
+        servicos.filter(s => p.servicoIds.includes(s.id)).map(s => h('span', { class: 'chip chip-tema' }, `${s.nome} · ${moeda(p.precos?.[s.id] ?? s.preco)}`)))),
     h('div', { style: { display: 'flex', gap: '8px', marginTop: 'auto' } },
       h('button', { type: 'button', class: 'btn btn-secundario', onclick: () => modalProfissional(p) }, icone('lapis'), 'Editar'),
       p.papel === 'dona' ? null : h('button', { type: 'button', class: 'btn btn-fantasma', onclick: async () => {
@@ -57,8 +58,10 @@ function cartao(p) {
 
 function modalProfissional(p = null) {
   let foto; // undefined = não mexe
+  let cor = p?.cor || 'rosa';
+  let fotoAtual = p?.foto || null;
   const previa = h('div', { style: { display: 'flex', alignItems: 'center', gap: '14px' } });
-  const desenharPrevia = (f) => preencher(previa, avatar({ nome: p?.nome || '?', foto: f }, 72),
+  const desenharPrevia = (f) => preencher(previa, avatar({ nome: p?.nome || '?', foto: f, cor }, 72),
     h('span', { class: 'texto-suave texto-pequeno' }, 'Foto de perfil: aparece para a cliente escolher a profissional.'));
   desenharPrevia(p?.foto || null);
   const fFoto = h('div', { class: 'campo' },
@@ -66,7 +69,7 @@ function modalProfissional(p = null) {
     h('input', { type: 'file', id: 'pf-foto', accept: TIPOS_IMAGEM.join(','), onchange: async (e) => {
       const erro = validarImagem(e.target.files[0]);
       if (erro) return mostrarErroCampo(fFoto, erro);
-      try { foto = await reduzirImagem(e.target.files[0], 400, 0.85); desenharPrevia(foto); } catch (err) { mostrarErroCampo(fFoto, err.message); }
+      try { foto = await reduzirImagem(e.target.files[0], 400, 0.85); fotoAtual = foto; desenharPrevia(foto); } catch (err) { mostrarErroCampo(fFoto, err.message); }
     } }));
 
   const fNome = campo({ id: 'pf-nome', rotulo: 'Nome', valor: p?.nome || '', atributos: { maxlength: 80 } });
@@ -94,10 +97,26 @@ function modalProfissional(p = null) {
 
   const horarios = editorHorarios(p?.horarios || {});
 
+  // Bolinhas de cor: o cartão dela (no painel e na página da cliente) fica nesse tom
+  const seletorCor = h('div', { class: 'seletor-cor', role: 'radiogroup', 'aria-label': 'Cor do cartão' },
+    CORES_PROFISSIONAL.map(c => h('button', {
+      type: 'button', role: 'radio', class: `bolinha-cor tema-${c.valor}`, 'aria-checked': String(c.valor === cor),
+      'aria-label': c.texto, title: c.texto,
+      onclick: (e) => {
+        cor = c.valor;
+        seletorCor.querySelectorAll('.bolinha-cor').forEach(b => b.setAttribute('aria-checked', 'false'));
+        e.currentTarget.setAttribute('aria-checked', 'true');
+        desenharPrevia(fotoAtual);
+      }
+    }, icone('check', 16))));
+
   abrirModal({
     titulo: p ? `Editar ${p.nome}` : 'Nova profissional',
     conteudo: h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
-      previa, fFoto, fNome, h('div', { class: 'grade-campos' }, fUsuario, fSenha),
+      previa, fFoto,
+      h('div', { class: 'campo' }, h('span', { class: 'rotulo' }, 'Cor do cartão'), seletorCor,
+        h('span', { class: 'dica' }, 'Aparece no painel e para a cliente na hora de escolher com quem fazer.')),
+      fNome, h('div', { class: 'grade-campos' }, fUsuario, fSenha),
       h('h3', {}, 'Serviços e preços dela'),
       h('p', { class: 'texto-suave texto-pequeno', style: { marginTop: '-8px' } }, 'Marque o que ela faz. Se o preço dela for diferente, digite ao lado; vazio usa o preço padrão do serviço.'),
       listaServicos,
@@ -109,7 +128,7 @@ function modalProfissional(p = null) {
         try {
           await api.salvarProfissional({
             id: p?.id, nome: fNome.querySelector('input').value, usuario: fUsuario.querySelector('input').value,
-            senha: fSenha.querySelector('input').value, servicoIds: [...marcados], precos, horarios: horarios.valor(), foto
+            senha: fSenha.querySelector('input').value, servicoIds: [...marcados], precos, cor, horarios: horarios.valor(), foto
           });
           toast('Profissional salva.', 'sucesso'); carregar();
         } catch (e) { tratarErro(e); return false; }

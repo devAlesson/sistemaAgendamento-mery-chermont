@@ -8,7 +8,8 @@ O pagamento Pix, o código do WhatsApp, o envio de mensagens e o login são **si
 
 ## Novidades desta versão
 
-- **Rosa veneziano** (`#9E5A68`, aproximado da foto da tinta) em botões e destaques. A mesma cor vai no `theme-color` e nos `manifest.webmanifest`, que é o que pinta a barra do navegador/sistema no Android.
+- **Rosa clarinho** (`--cor-botao: #F6D3DC`) em botões, seleções, filtros e na barra do celular (`theme-color` e `manifest.webmanifest`). Como é claro, o texto em cima é escuro. Para texto e links sobre branco usa-se um rosa mais fechado (`--cor-primaria`).
+- **Cor de cada profissional**: em Profissionais → Editar → "Cor do cartão" (rosa, lilás, azulzinho, menta, pêssego, areia, cinza). O cartão dela no painel, o avatar e o cartão que a cliente vê na hora de escolher ficam nesse tom. As opções ficam em `js/regras/cores.js` + classes `.tema-*` em `css/componentes.css`.
 - **Avisos em vermelho**: "aguardando sinal", pendências, estoque baixo e alertas usam `--status-pendente-*` (vermelho) em `css/variaveis.css`.
 - **Preço por profissional**: em Profissionais → Editar, cada serviço marcado tem um campo de preço (vazio = preço padrão). A cliente vê "a partir de R$ X" e o preço exato depois de escolher com quem vai fazer. Regras em `js/regras/pagamento.js` (`precoServico`, `menorPreco`, `precoVaria`). O preço fica gravado no agendamento (`itens`), então mudar a tabela depois não altera agendamentos antigos.
 - **Adicionais** no Atendimento: botão "+ Adicional" (descrição + valor) soma no total.

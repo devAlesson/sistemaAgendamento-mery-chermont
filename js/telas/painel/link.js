@@ -28,7 +28,7 @@ async function iniciar() {
 
   const cartaoLink = h('section', { class: 'card cartao-link' },
     h('div', { class: 'cartao-link-topo' },
-      h('span', { class: 'icone-bloco', style: { background: 'var(--cor-primaria)', color: '#FFFFFF' } }, icone('compartilhar')),
+      h('span', { class: 'icone-bloco', style: { background: 'var(--cor-botao)', color: 'var(--cor-botao-texto)' } }, icone('compartilhar')),
       h('div', {}, h('h2', {}, 'Seu link'), h('p', { class: 'texto-suave texto-pequeno' }, 'Qualquer cliente que abrir esse link consegue agendar sozinha.'))),
     h('div', { class: 'caixa-url' }, h('span', {}, url)),
     h('div', { class: 'botoes-link' },

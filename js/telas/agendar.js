@@ -228,7 +228,7 @@ function telaHorario() {
   const areaAgenda = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });
   const faixaProfissionais = h('div', { class: 'profissionais', role: 'group', 'aria-label': 'Escolha a profissional' },
     elegiveis.map(p => h('button', {
-      type: 'button', class: 'cartao-profissional', 'aria-pressed': String(p.id === estado.profissionalId),
+      type: 'button', class: `cartao-profissional tema-${p.cor || 'rosa'}`, 'aria-pressed': String(p.id === estado.profissionalId),
       onclick: (e) => {
         if (estado.profissionalId === p.id) return;
         estado.profissionalId = p.id;

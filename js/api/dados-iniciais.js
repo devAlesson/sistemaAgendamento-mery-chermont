@@ -10,7 +10,7 @@
 import { isoDia, juntarDiaHora } from '../utils/formato.js';
 import { calcularSinal, totalServicos, duracaoServicos, precoServico } from '../regras/pagamento.js';
 
-export const VERSAO_DADOS = 5;
+export const VERSAO_DADOS = 6;
 
 export function gerarDadosIniciais(agora = new Date()) {
   const config = {
@@ -66,7 +66,7 @@ export function gerarDadosIniciais(agora = new Date()) {
   const expediente = (abre, fecha, intervalo = null) => ({ abre, fecha, intervalo });
   const profissionais = [
     {
-      id: 'p1', nome: 'Mery Chermont', papel: 'dona', usuario: 'mery', senhaDemo: 'mery2026', foto: null, ativo: true,
+      id: 'p1', nome: 'Mery Chermont', papel: 'dona', usuario: 'mery', senhaDemo: 'mery2026', foto: null, ativo: true, cor: 'rosa',
       servicoIds: servicos.map(s => s.id), // a dona faz todos
       // 0 = domingo ... 6 = sábado. null = não atende. [AJUSTAR COM A MERY]
       horarios: {
@@ -80,7 +80,7 @@ export function gerarDadosIniciais(agora = new Date()) {
       }
     },
     {
-      id: 'p2', nome: 'Ana Beatriz', papel: 'profissional', usuario: 'ana', senhaDemo: 'ana2026', foto: null, ativo: true, // FICTÍCIA
+      id: 'p2', nome: 'Ana Beatriz', papel: 'profissional', usuario: 'ana', senhaDemo: 'ana2026', foto: null, ativo: true, cor: 'azul', // FICTÍCIA
       servicoIds: ['srv4', 'srv5'], // faz só manicure e pedicure
       precos: { srv4: 25, srv5: 30 }, // preço dela é diferente do da Mery (FICTÍCIO)
       horarios: {

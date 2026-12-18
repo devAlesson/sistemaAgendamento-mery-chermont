@@ -39,7 +39,7 @@ document.body.append(
           h('strong', {}, 'Demonstração'),
           api.LOGINS_DEMONSTRACAO.map(l => h('p', {}, `${l.usuario} / ${l.senha} — ${l.quem}`)),
           h('p', { class: 'texto-pequeno' }, 'No sistema real, o login é protegido pelo servidor.'))),
-      h('a', { href: '../index.html', style: { textAlign: 'center' } }, 'Ir para a página da cliente')
+      h('a', { href: '../index.html', style: { textAlign: 'center', color: 'var(--cor-texto)' } }, 'Ir para a página da cliente')
     )
   )
 );

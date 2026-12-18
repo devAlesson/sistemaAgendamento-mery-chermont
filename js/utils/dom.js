@@ -234,6 +234,7 @@ export function avatarPessoa(pessoa, tamanho = 44) {
   const nome = String(pessoa?.nome || '?').trim();
   const iniciais = nome.split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
   const estilo = { width: tamanho + 'px', height: tamanho + 'px', fontSize: Math.round(tamanho * 0.36) + 'px' };
-  return h('span', { class: 'avatar-pessoa', style: estilo },
+  // tema-* = cor escolhida pela profissional (fundo das iniciais)
+  return h('span', { class: `avatar-pessoa${pessoa?.cor ? ' tema-' + pessoa.cor : ''}`, style: estilo },
     pessoa?.foto ? h('img', { src: pessoa.foto, alt: '' }) : iniciais);
 }

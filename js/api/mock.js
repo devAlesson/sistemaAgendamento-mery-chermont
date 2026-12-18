@@ -13,6 +13,7 @@
 // acontece no servidor ou em um serviço externo.
 // ==========================================================
 import { gerarDadosIniciais, VERSAO_DADOS } from './dados-iniciais.js';
+import { corValida } from '../regras/cores.js';
 import { periodosOcupados, gerarHorarios, horarioEstaLivre, fazTodosOsServicos, expedienteDoDia, validarExpediente } from '../regras/agenda.js';
 import { totalServicos, duracaoServicos, calcularSinal, faltaPagar, precoServico } from '../regras/pagamento.js';
 import { preencherModelo } from '../regras/mensagens.js';
@@ -82,7 +83,7 @@ function montarAgendamento(banco, a) {
 /** Só o que pode ser mostrado de uma profissional (nunca usuário/senha) */
 function perfilPublico(p) {
   // Dias e horários de atendimento são públicos (a cliente precisa ver o calendário)
-  return { id: p.id, nome: p.nome, foto: p.foto || null, papel: p.papel, servicoIds: [...p.servicoIds], ativo: p.ativo, horarios: copia(p.horarios), precos: copia(p.precos || {}) };
+  return { id: p.id, nome: p.nome, foto: p.foto || null, papel: p.papel, servicoIds: [...p.servicoIds], ativo: p.ativo, cor: corValida(p.cor), horarios: copia(p.horarios), precos: copia(p.precos || {}) };
 }
 
 function textoEndereco(config) {
@@ -461,7 +462,8 @@ export async function salvarProfissional(dados) {
     if (erroPreco) throw new ErroApi(`${b.servicos.find(x => x.id === id)?.nome}: ${erroPreco}`);
     precos[id] = centavos(v);
   }
-  const limpo = { nome: dados.nome.trim(), usuario, servicoIds, horarios, precos };
+  // Cor do cartão: só aceita as opções da lista (servidor também deve validar)
+  const limpo = { nome: dados.nome.trim(), usuario, servicoIds, horarios, precos, cor: corValida(dados.cor) };
   if (dados.foto !== undefined) limpo.foto = dados.foto;
   if (senha) limpo.senhaDemo = senha; // SIMULADO: no real o servidor guarda só o hash
   if (existente) {

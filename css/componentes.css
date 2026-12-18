@@ -18,8 +18,8 @@
 }
 .btn:active { transform: scale(0.98); }
 .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
-.btn-primario { background: var(--cor-primaria); color: #FFFFFF; }
-.btn-primario:hover { background: var(--cor-primaria-hover); color: #FFFFFF; }
+.btn-primario { background: var(--cor-botao); color: var(--cor-botao-texto); border-color: var(--cor-botao-borda); }
+.btn-primario:hover { background: var(--cor-botao-hover); color: var(--cor-botao-texto); }
 .btn-escuro { background: var(--cor-escura); color: #FFFFFF; }
 .btn-escuro:hover { background: #2A1520; color: #FFFFFF; }
 .btn-secundario { background: var(--cor-superficie); color: var(--cor-texto); border-color: var(--cor-borda); }
@@ -51,7 +51,7 @@
   background: #F8EDF0; color: #6B4A55;
   white-space: nowrap;
 }
-.chip-preco { background: var(--cor-primaria-suave); color: #844755; font-weight: 800; }
+.chip-preco { background: var(--cor-primaria-suave); color: #8E3F57; font-weight: 800; }
 .status-confirmado { background: var(--status-confirmado-fundo); color: var(--status-confirmado-texto); }
 .status-pendente { background: var(--status-pendente-fundo); color: var(--status-pendente-texto); }
 .status-cancelado, .status-faltou, .status-expirado { background: var(--status-cancelado-fundo); color: var(--status-cancelado-texto); }
@@ -86,7 +86,7 @@
 .campo textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
 .campo input:focus, .campo select:focus, .campo textarea:focus, .entrada:focus {
   outline: none; border-color: var(--cor-primaria);
-  box-shadow: 0 0 0 3px rgba(158, 90, 104, 0.15);
+  box-shadow: 0 0 0 3px rgba(168, 80, 106, 0.15);
 }
 .campo.com-erro input, .campo.com-erro select, .campo.com-erro textarea { border-color: #C0473D; }
 .erro-campo { font-size: 12px; font-weight: 600; color: #A33A31; }
@@ -113,7 +113,7 @@
   border: 1.5px solid var(--cor-borda); background: var(--cor-superficie);
   font-size: 13px; font-weight: 700; cursor: pointer;
 }
-.pilula[aria-pressed="true"] { background: var(--cor-escura); border-color: var(--cor-escura); color: #FFFFFF; }
+.pilula[aria-pressed="true"] { background: var(--cor-botao); border-color: var(--cor-botao-borda); color: var(--cor-botao-texto); }
 
 /* ---------- Mensagem de vazio ---------- */
 .vazio {
@@ -127,7 +127,8 @@
 .aviso { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--raio-g); font-size: 13px; line-height: 1.5; }
 .aviso svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; }
 .aviso-info { background: var(--cor-primaria-suave); color: #6A2E40; }
-.aviso-atencao { background: var(--status-pendente-fundo); color: var(--status-pendente-texto); border: 1px solid #F3C4C4; }
+.aviso-atencao { background: var(--status-pendente-fundo); color: var(--status-pendente-texto); border: 1px solid #F5B5B5; border-left: 5px solid var(--vermelho-forte); }
+.aviso-atencao strong, .aviso-atencao a { color: var(--status-pendente-texto); }
 .aviso-sucesso { background: var(--status-confirmado-fundo); color: var(--status-confirmado-texto); }
 
 /* ---------- Toast (aviso rápido no rodapé) ---------- */
@@ -206,3 +207,31 @@
 }
 .miniatura-servico img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .miniatura-grande { width: 72px; height: 72px; border-radius: 18px; }
+
+/* ==========================================================
+   CORES DAS PROFISSIONAIS (tema-*)
+   Tons delicados que combinam com o rosa do sistema.
+   --tema-fundo: fundo do cartão · --tema-forte: avatar/chips
+   --tema-texto: texto sobre o tom · --tema-borda: contorno
+   ========================================================== */
+.tema-rosa    { --tema-fundo: #FDF2F5; --tema-forte: #F6D3DC; --tema-texto: #8E3F57; --tema-borda: #EFC6D1; }
+.tema-lilas   { --tema-fundo: #F7F3FB; --tema-forte: #E7DCF4; --tema-texto: #5E4687; --tema-borda: #D9CAEC; }
+.tema-azul    { --tema-fundo: #F1F6FB; --tema-forte: #D9E8F5; --tema-texto: #2F5E86; --tema-borda: #C5DAEE; }
+.tema-menta   { --tema-fundo: #F0F7F3; --tema-forte: #D5ECDF; --tema-texto: #2C6447; --tema-borda: #C1E0CF; }
+.tema-pessego { --tema-fundo: #FEF5EE; --tema-forte: #FBE2CF; --tema-texto: #8F4F1C; --tema-borda: #F2CFB3; }
+.tema-areia   { --tema-fundo: #F9F6F0; --tema-forte: #ECE3D2; --tema-texto: #6B5530; --tema-borda: #DFD2BA; }
+.tema-cinza   { --tema-fundo: #F5F4F5; --tema-forte: #E5E2E4; --tema-texto: #4F4649; --tema-borda: #D6D1D4; }
+
+.avatar-pessoa[class*="tema-"] { background: var(--tema-forte); color: var(--tema-texto); }
+.chip-tema { background: var(--tema-forte, var(--cor-primaria-suave)); color: var(--tema-texto, var(--cor-texto)); }
+
+/* Bolinhas para escolher a cor */
+.seletor-cor { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.bolinha-cor {
+  width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+  background: var(--tema-forte); border: 2px solid var(--tema-borda); color: var(--tema-texto);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.bolinha-cor svg { opacity: 0; }
+.bolinha-cor[aria-checked="true"] { box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px var(--tema-texto); }
+.bolinha-cor[aria-checked="true"] svg { opacity: 1; }
